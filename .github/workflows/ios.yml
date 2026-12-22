@@ -6,7 +6,7 @@ on:
     branches: [main]
 jobs:
   ipa:
-    runs-on: macos-latest
+    runs-on: macos-15 # Xcode 16 ships the iOS device platform; the newest image needs it downloaded
     defaults: { run: { working-directory: capacitor } }
     steps:
       - uses: actions/checkout@v5
@@ -18,7 +18,7 @@ jobs:
       - run: npx cap sync ios
       - name: Build (no code signing)
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet 2> err.txt || { echo "::error title=xcode::$(tail -c 3000 err.txt | tr '\n' ' ')"; exit 1; }
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > out.txt 2>&1 || { echo "::error title=xcode::$(grep -iE 'error|not installed' out.txt | head -c 3000 | tr '\n' ' ')"; exit 1; }
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           zip -qr saba-wallet-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
