@@ -16,6 +16,7 @@ jobs:
       - name: Generate the Android project
         run: |
           flutter create --platforms=android --org com.sabaafrican.prototype --project-name saba_wallet .
+          rm -rf test   # the sample test flutter create adds
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's|android:label="saba_wallet"|android:label="Saba Wallet"|' $M
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' $M
