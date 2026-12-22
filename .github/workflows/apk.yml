@@ -8,8 +8,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
@@ -22,8 +22,18 @@ jobs:
           sed -i 's|<queries>|<queries>\n        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>\n        <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>|' $M
           grep -n "INTERNET\|label\|scheme" $M
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter build apk --release
+      - name: Analyze (errors go to the run summary)
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1; s=$?
+          { echo '```'; grep -E '^ *error' analyze.txt | head -80; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          cat analyze.txt; exit $s
+      - name: Build APK (errors go to the run summary)
+        run: |
+          set +e
+          flutter build apk --release > build.txt 2>&1; s=$?
+          if [ $s -ne 0 ]; then { echo '```'; grep -E 'Error|error:|FAILURE|What went wrong' -A3 build.txt | head -80; echo '```'; } >> $GITHUB_STEP_SUMMARY; fi
+          cat build.txt; exit $s
       - uses: actions/upload-artifact@v4
         with:
           name: saba-wallet-apk
