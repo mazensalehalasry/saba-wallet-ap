@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>/* installed app (Capacitor) or ?app=1: full screen, no review bar */ if (window.Capacitor?.isNativePlatform?.() || /[?&]app=1/.test(location.search)) document.documentElement.classList.add('app');</script>
+<title>Saba Wallet — App prototype</title>
+<meta name="claude:search" content="Clickable prototype of the Saba Wallet mobile app in Arabic, shown in a phone frame. You sign in with a sample wallet number and PIN, then browse the home screen, balance cards, services, transfers with receipts, Saba Pay, history, notifications, support chat and settings in light or dark mode. Sample data only.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="review-bar" aria-label="Review controls">
+  <strong>Saba Wallet · prototype</strong>
+  <label>Écran
+    <select id="jump" aria-label="Go to screen"></select>
+  </label>
+  <button id="themeToggle" type="button" aria-pressed="false">🌙 Dark</button>
+  <button id="netToggle" type="button" aria-pressed="false">📶 Online</button>
+  <button id="osToggle" type="button">📱 Android</button>
+  <button id="restart" type="button">↺ Restart</button>
+  <span class="demo">Demo: wallet <b>77 12 34 12</b> · PIN <b>1234</b> · any other 77 number = new customer</span>
+</header>
+
+<main class="device" id="device" data-theme="light" dir="rtl" lang="ar">
+  <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="sb-right">▂▄▆ ᯤ ▭</span></div>
+
+  <!-- 1. Splash -->
+  <section class="screen splash" data-screen="splash" data-name="Splash">
+    <!-- bills from the logo (assets/logos/bills-white.svg, the logo's own paths) play first, then settle onto the logo (user 22-12) -->
+    <div class="splash-mark" dir="ltr"><img class="splash-logo" src="assets/logos/portrait-white-nobg.svg" alt="Saba Wallet"><span class="splash-bills"><svg class="bills" viewBox="0 0 11.18 6.38" aria-hidden="true" focusable="false"><polygon class="b-back1" points="2.57 1.01 1.03 .72 0 6.38 .42 6.38 2.57 1.01"/><polygon class="b-back2" points="5.03 .81 3.34 .12 .84 6.38 1.38 6.38 5.03 .81"/><path class="b-front" d="M5.87,1.97c.12.08.26.11.4.11.27,0,.51-.14.66-.33l2.3,1.51c-.06.11-.11.25-.11.4,0,.27.14.5.34.66l-1.36,2.06h1.14l1.94-2.97L6.01,0,1.83,6.38h1.14L5.87,1.97Z"/><path class="b-coin" d="M5.75,5.16c-.68,0-1.22.54-1.23,1.22h2.44C6.96,5.7,6.42,5.16,5.75,5.16"/></svg></span></div>
+    <img class="splash-bank" src="assets/logos/bank-landscape-white.svg#svgView(viewBox(8,387,1064,306))" alt="Saba African Bank">
+  </section>
+
+  <!-- v3 pre-login (user 22-12): one question per screen, start-aligned titles, the action pinned at the bottom. -->
+  <!-- 2. Onboarding -->
+  <section class="screen onboarding" data-screen="onboarding" data-name="Onboarding 1–3">
+    <button class="link skip" type="button" data-go="signin">تخطي</button>
+    <div class="ob-track" id="obTrack">
+      <article class="ob-slide">
+        <div class="ob-art"><img src="assets/onboarding/ob1.svg" alt=""></div>
+        <h1>محفظة رقمية آمنة</h1>
+        <p>أموالك محمية بمستوى أمان مصرفي.</p>
+      </article>
+      <article class="ob-slide">
+        <div class="ob-art"><img src="assets/onboarding/ob2.svg" alt=""></div>
+        <h1>حوّل أموالك فوراً</h1>
+        <p>حوّل الأموال داخل جيبوتي في ثوانٍ، في أي وقت ومن أي مكان.</p>
+      </article>
+      <article class="ob-slide">
+        <div class="ob-art"><img src="assets/onboarding/ob3.svg" alt=""></div>
+        <h1>ادفع في كل مكان</h1>
+        <p>استخدم محفظة سبأ في المحلات والأسواق والخدمات في جميع أنحاء جيبوتي.</p>
+      </article>
+    </div>
+    <div class="ob-footer">
+      <div class="dots" id="obDots" role="tablist" aria-label="مراحل التعريف"><span class="on"></span><span></span><span></span></div>
+      <button class="btn primary" id="obNext" type="button">التالي</button>
+    </div>
+  </section>
+
+  <!-- 3. Phone number (sign in and open a wallet share it) -->
+  <section class="screen a form" data-screen="signin" data-name="Phone number">
+    <header class="a-top"><button class="back" type="button" id="signinBack" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><button class="a-chip" type="button" id="signinLang" aria-label="تغيير اللغة"><svg class="i"><use href="assets/icons.svg#language"/></svg><span>العربية</span></button></header>
+    <div class="a-body">
+      <h1 class="a-h" id="signinTitle">تسجيل الدخول</h1>
+      <p class="a-p" id="signinSub">أدخل رقم هاتفك المسجّل في محفظة سبأ.</p>
+      <label class="a-label" for="phone">رقم الهاتف</label>
+      <div class="a-phone" id="phoneBox">
+        <span class="cc" dir="ltr"><img src="assets/djibouti-flag.png" alt="">+253</span>
+        <input id="phone" dir="ltr" inputmode="numeric" autocomplete="tel-national" maxlength="11" placeholder="77 00 00 00" aria-describedby="phoneHelp">
+      </div>
+      <p class="helper" id="phoneHelp">8 أرقام تبدأ بـ 77.</p>
+    </div>
+    <footer class="a-foot">
+      <button class="btn primary" id="phoneNext" type="button" disabled>متابعة</button>
+      <p class="a-switch"><span id="switchTxt">ليس لديك محفظة؟</span> <button class="link" type="button" id="switchMode">افتح محفظة</button></p>
+    </footer>
+  </section>
+
+  <!-- 4. OTP -->
+  <section class="screen a form" data-screen="otp" data-name="OTP">
+    <header class="a-top"><button class="back" type="button" id="otpBack" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button></header>
+    <div class="a-body">
+      <h1 class="a-h">رمز التأكيد</h1>
+      <p class="a-p">أدخل الرمز المرسل إلى <b id="otpPhone" dir="ltr">+253 77 •• •• 12</b></p>
+      <div class="otp" id="otpBoxes" aria-label="الرمز" dir="ltr"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <p class="helper" id="otpTimer">إعادة الإرسال بعد 0:45</p>
+    </div>
+    <footer class="a-foot"><div class="keypad" data-target="otp"></div></footer>
+  </section>
+
+  <!-- 5. Create PIN -->
+  <section class="screen a form" data-screen="pin" data-name="PIN">
+    <header class="a-top"></header>
+    <div class="a-body">
+      <h1 class="a-h" id="pinTitle">أنشئ رمزك السري</h1>
+      <p class="a-p" id="pinSub">4 أرقام تستخدمها لفتح التطبيق وتأكيد عملياتك.</p>
+      <div class="pin-dots" id="pinDots" dir="ltr"><span></span><span></span><span></span><span></span></div>
+      <p class="helper danger" id="pinErr" hidden>الرمزان غير متطابقين. حاول مرة أخرى.</p>
+    </div>
+    <footer class="a-foot"><div class="keypad" data-target="pin"></div></footer>
+  </section>
+
+  <!-- 5b. Unlock (this device knows the wallet) -->
+  <section class="screen a form a-unlock" data-screen="unlock" data-name="Unlock with PIN">
+    <header class="a-top"><span></span><button class="a-chip" type="button" id="notYou">لست أنت؟</button></header>
+    <div class="a-body">
+      <div class="avatar lg user" aria-hidden="true">أم</div>
+      <h1 class="a-h">أهلاً أحمد</h1>
+      <p class="a-p"><span dir="ltr">+253 77 •• •• 12</span></p>
+      <div class="pin-dots" id="unlockDots" dir="ltr"><span></span><span></span><span></span><span></span></div>
+      <p class="msg error" id="unlockErr" role="alert" hidden><svg class="i"><use href="assets/icons.svg#error"/></svg><span>الرمز السري غير صحيح. حاول مرة أخرى.</span></p>
+    </div>
+    <footer class="a-foot"><div class="keypad" data-target="unlock"></div><button class="link" type="button" id="toForgot">نسيت رمزك السري؟</button></footer>
+  </section>
+
+  <!-- 5c. Forgot PIN -->
+  <section class="screen a form" data-screen="forgot" data-name="Forgot PIN">
+    <header class="a-top"><button class="back" type="button" data-go="unlock" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button></header>
+    <div class="a-body">
+      <h1 class="a-h">نسيت رمزك السري؟</h1>
+      <p class="a-p">أكّد هويتك، وسنرسل رمز التأكيد إلى <span dir="ltr">+253 77 •• •• 12</span>.</p>
+      <form class="fields" id="forgotForm" novalidate>
+        <div class="f" data-f="idnum"><label for="fId">رقم الهوية</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#id-card"/></svg><input id="fId" inputmode="numeric" autocomplete="off" placeholder="كما هو في بطاقة هويتك"></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل رقم هويتك.</span></p></div>
+        <div class="f" data-f="dob"><label for="fDob">تاريخ الميلاد</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#calendar"/></svg><input id="fDob" type="date"></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل تاريخ ميلادك.</span></p></div>
+      </form>
+    </div>
+    <footer class="a-foot"><button class="btn primary" type="button" id="forgotNext">إرسال الرمز</button></footer>
+  </section>
+
+  <!-- 5d. Open a wallet: 3 short steps -->
+  <section class="screen a form reg" data-screen="register" data-name="Open a wallet (3 steps)">
+    <header class="a-top">
+      <button class="back" type="button" id="regBack" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <div class="steps" aria-hidden="true"><span></span><span></span><span></span></div>
+      <span class="step-of" id="stepOf" dir="ltr">1/3</span>
+    </header>
+    <div class="a-body reg-body" id="regBody">
+      <div class="reg-step" data-step="1">
+        <h1 class="a-h">من أنت؟</h1>
+        <p class="a-p">كما هو مكتوب في وثيقة هويتك.</p>
+        <div class="f" data-f="name"><label for="rName">الاسم الكامل</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#user"/></svg><input id="rName" autocomplete="name" placeholder="الاسم الأول واسم العائلة"></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل اسمك الكامل كما في هويتك.</span></p></div>
+        <div class="f" data-f="gender"><span class="lbl" id="gLbl">الجنس</span><div class="seg" role="radiogroup" aria-labelledby="gLbl"><button type="button" role="radio" aria-checked="false" data-v="m">ذكر</button><button type="button" role="radio" aria-checked="false" data-v="f">أنثى</button></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>اختر الجنس.</span></p></div>
+        <div class="f" data-f="dob"><label for="rDob">تاريخ الميلاد</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#calendar"/></svg><input id="rDob" type="date"></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل تاريخ ميلادك.</span></p></div>
+        <div class="f" data-f="nat"><label for="rNat">الجنسية</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#language"/></svg><select id="rNat"><option>جيبوتي</option><option>إثيوبيا</option><option>الصومال</option><option>اليمن</option><option>فرنسا</option><option>أخرى</option></select><svg class="i"><use href="assets/icons.svg#chevron-down"/></svg></div></div>
+      </div>
+      <div class="reg-step" data-step="2" hidden>
+        <h1 class="a-h">وثيقة هويتك</h1>
+        <p class="a-p">هوية سارية، قد تُطلب في الفرع أو لدى الوكيل.</p>
+        <div class="f" data-f="idtype"><label for="rType">نوع الهوية</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#id-card"/></svg><select id="rType"><option>بطاقة هوية وطنية</option><option>جواز سفر</option><option>بطاقة إقامة</option></select><svg class="i"><use href="assets/icons.svg#chevron-down"/></svg></div></div>
+        <div class="f" data-f="idnum"><label for="rId">رقم الهوية</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#key"/></svg><input id="rId" autocomplete="off" placeholder="كما هو في بطاقة هويتك"></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل رقم هويتك.</span></p></div>
+        <div class="two">
+          <div class="f" data-f="issue"><label for="rIssue">تاريخ الإصدار</label><div class="f-box"><input id="rIssue" type="date"></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل تاريخاً سابقاً.</span></p></div>
+          <div class="f" data-f="expiry"><label for="rExp">تاريخ الانتهاء</label><div class="f-box"><input id="rExp" type="date"></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>هذه الهوية منتهية الصلاحية.</span></p></div>
+        </div>
+      </div>
+      <div class="reg-step" data-step="3" hidden>
+        <h1 class="a-h">أين تسكن؟</h1>
+        <p class="a-p">الخطوة الأخيرة.</p>
+        <div class="f" data-f="addr"><label for="rAddr">العنوان</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#map-pin"/></svg><input id="rAddr" autocomplete="street-address" placeholder="الحي، الشارع، المدينة"></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل عنوانك.</span></p></div>
+        <div class="f" data-f="ref"><label for="rRef">رمز الإحالة <em>(اختياري)</em></label><div class="f-box"><svg class="i"><use href="assets/icons.svg#gift"/></svg><input id="rRef" autocomplete="off" placeholder="إذا دعاك أحد أصدقائك"></div></div>
+        <div class="f" data-f="terms"><label class="check"><input type="checkbox" id="rTerms"><span class="box"><svg class="i"><use href="assets/icons.svg#check"/></svg></span><span>أوافق على <a href="#" data-legal="شروط الاستخدام">شروط الاستخدام</a> و<a href="#" data-legal="سياسة الخصوصية">سياسة الخصوصية</a>.</span></label><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>يجب الموافقة على الشروط للمتابعة.</span></p></div>
+      </div>
+    </div>
+    <footer class="a-foot"><button class="btn primary" type="button" id="regNext">متابعة</button></footer>
+  </section>
+
+  <!-- 6. Biometrics -->
+  <section class="screen a form a-bio" data-screen="bio" data-name="Face ID / Fingerprint">
+    <header class="a-top"></header>
+    <div class="a-body">
+      <div class="bio-art" id="bioArt" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><path d="M20 40V28a8 8 0 0 1 8-8h12M80 20h12a8 8 0 0 1 8 8v12M100 80v12a8 8 0 0 1-8 8H80M40 100H28a8 8 0 0 1-8-8V80" fill="none" stroke-width="6" stroke-linecap="round"/><path d="M44 46v6M76 46v6M60 46v18h-5M46 78c8 7 20 7 28 0" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="scanline"></span>
+      </div>
+      <h1 class="a-h">ادخل بلمسة واحدة</h1>
+      <p class="a-p">استخدم بصمة الوجه أو الإصبع بدلاً من الرمز السري.</p>
+    </div>
+    <footer class="a-foot"><button class="btn primary" id="bioYes" type="button">تفعيل البصمة</button><button class="btn ghost" type="button" id="bioNo">لاحقاً</button></footer>
+  </section>
+
+  <!-- 7. Home — structure follows the developer build (user 21-12-2026), look in the identity -->
+  <section class="screen home" data-screen="home" data-name="Home">
+   <div class="home-scroll" id="homeScroll">
+    <div class="home-top">
+      <div class="home-head">
+        <button class="profile-pill" type="button" data-go="profile" aria-label="حسابي">
+          <span class="avatar sm user" aria-hidden="true">أم</span><b>أحمد م.</b><svg class="i chev"><use href="assets/icons.svg#chevron-left"/></svg>
+        </button>
+        <div class="head-end">
+          <button class="icon-btn" type="button" aria-label="الإشعارات" data-go="notif"><svg class="i"><use href="assets/icons.svg#bell"/></svg><i class="badge"></i></button>
+          <button class="icon-btn" type="button" data-go="chat" aria-label="تواصل معنا"><svg class="i"><use href="assets/icons.svg#chat"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="home-hero">
+
+      <div class="stack" id="stack" aria-label="الحسابات. اسحب للأعلى للتبديل بين الحسابات." tabindex="0">
+        <div class="card" data-cur="DJF">
+          <img class="card-arc" src="assets/card/card-arc.svg" alt="">
+          <img class="card-notes" src="assets/card/card-notes.svg" alt="">
+          <div class="card-top"><img class="card-mark" src="assets/card/card-logo.svg" alt="محفظة سبأ"><p class="card-num" dir="ltr">77 •• •• 12</p></div>
+          <div class="card-low">
+            <p class="card-lbl"><span>الرصيد بالفرنك</span><button class="eye" type="button" aria-label="إخفاء الرصيد"></button></p>
+            <div class="card-bal"><bdi class="amt" dir="ltr"><b data-amt="24,750"></b><span class="card-cur">DJF</span></bdi></div>
+          </div>
+        </div>
+        <div class="card usd" data-cur="USD">
+          <img class="card-arc" src="assets/card/card-arc.svg" alt="">
+          <img class="card-notes" src="assets/card/card-notes.svg" alt="">
+          <div class="card-top"><img class="card-mark" src="assets/card/card-logo.svg" alt="محفظة سبأ"><p class="card-num" dir="ltr">77 •• •• 12</p></div>
+          <div class="card-low">
+            <p class="card-lbl"><span>الرصيد بالدولار</span><button class="eye" type="button" aria-label="إخفاء الرصيد"></button></p>
+            <div class="card-bal"><bdi class="amt" dir="ltr"><b data-amt="185.40"></b><span class="card-cur">USD</span></bdi></div>
+          </div>
+        </div>
+      </div>
+      <p class="hint">اسحب للأعلى للتبديل بين الحسابات</p>
+
+      <div class="glass-actions" id="quick" aria-label="الوصول السريع"></div>
+    </div>
+
+    <!-- ad carousel: the marketing team's banner artwork only (user 21-12-2026), auto every 6 s -->
+    <div class="ads" id="ads" role="region" aria-roledescription="carousel" aria-label="العروض">
+      <div class="ads-track">
+        <a draggable="false" class="ad-slide" href="#" data-banner="store" aria-label="محفظة سبأ — الخيار الآمن"><img draggable="false" src="assets/banners/banner-1.png" alt="Saba Wallet — Le choix sûr"></a>
+        <a draggable="false" class="ad-slide" href="#" data-banner="linktree" data-pt="72" aria-label="امسحني — في كل مكان وفي كل وقت"><img draggable="false" src="assets/banners/banner-2.png" alt="Scannez-moi — Pour tous les lieux, à tous les moments"></a>
+        <a draggable="false" class="ad-slide" href="#" data-banner="pay" data-pt="72" aria-label="سبأ باي — في كل مكان وفي كل وقت"><img draggable="false" src="assets/banners/banner-3.png" alt="Saba Pay — Pour tous les lieux, à tous les moments"></a>
+      </div>
+      <div class="ads-dots" role="tablist" aria-label="اختر عرضاً"></div>
+    </div>
+
+    <nav class="svc" id="svc" aria-label="الخدمات"></nav>
+    <section class="recent" aria-labelledby="recentTitle">
+      <div class="recent-head"><h2 id="recentTitle">آخر العمليات</h2><button class="link-btn" type="button" data-go="history">عرض الكل</button></div>
+      <ul class="hist hist-rows" data-max="10"></ul>
+      <button class="btn secondary recent-all" type="button" data-go="history">عرض العمليات كاملة<svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button>
+    </section>
+   </div>
+
+    <svg class="lg-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+      <filter id="lgTab" x="0" y="0" width="358" height="62" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+        <feImage href="assets/glass/tab-map.png" x="0" y="0" width="358" height="62" preserveAspectRatio="none" result="map"/>
+        <feGaussianBlur in="SourceGraphic" stdDeviation="2.6" result="soft"/>
+        <feDisplacementMap in="soft" in2="map" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </svg>
+    <nav class="tabbar" aria-label="القائمة الرئيسية">
+      <button type="button" aria-current="page" id="tabHome" data-go="home" aria-label="الرئيسية"><svg class="i"><use href="assets/icons.svg#home"/></svg></button>
+      <button type="button" data-go="stats" aria-label="الإحصائيات والتقارير"><svg class="i"><use href="assets/icons.svg#reports"/></svg></button>
+      <button class="scan" type="button" data-path="pay" aria-label="مسح رمز QR"><img class="sabapay-mark" src="assets/sabapay-mark-white.png" alt="" draggable="false"></button>
+      <button type="button" data-go="places" aria-label="الفروع والصرافات الآلية"><svg class="i"><use href="assets/icons.svg#map-pin"/></svg></button>
+      <button type="button" data-go="services" aria-label="كل الخدمات"><svg class="i"><use href="assets/icons.svg#apps"/></svg></button>
+    </nav>
+  </section>
+
+  <!-- 8. Service form (one screen, fields per service) -->
+  <section class="screen form scroll svc-form" data-screen="svcform" data-name="Service form">
+    <div class="bar"><button class="back" type="button" id="formBack" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2 id="formTitle">تحويل</h2></div>
+    <div class="form-ic" id="formIcon"></div>
+    <form class="fields" id="svcFields" novalidate></form>
+    <div class="spacer"></div>
+    <button class="btn primary" type="button" id="formNext">متابعة</button>
+  </section>
+
+  <!-- 9. Confirm with PIN -->
+  <section class="screen form" data-screen="confirm" data-name="Confirm with PIN">
+    <button class="back" type="button" data-go="svcform" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button>
+    <h1 class="center">تأكيد العملية</h1>
+    <p class="muted center" id="confirmSub">أدخل رمزك السري لإتمام العملية.</p>
+    <div class="pin-dots" id="confirmDots" dir="ltr"><span></span><span></span><span></span><span></span></div>
+    <p class="msg error center" id="confirmErr" role="alert" hidden><svg class="i"><use href="assets/icons.svg#error"/></svg><span>الرمز السري غير صحيح. حاول مرة أخرى.</span></p>
+    <div class="spacer"></div>
+    <button class="link center forgot" type="button" id="confirmUseBio">استخدم البصمة</button>
+    <div class="keypad" data-target="confirm"></div>
+  </section>
+
+  <!-- 10. Transaction history -->
+  <section class="screen form scroll" data-screen="history" data-name="Transaction history">
+    <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2>سجل العمليات</h2>
+      <span class="bar-end"><button class="icon-btn sm" type="button" id="histPrint" aria-label="طباعة"><svg class="i"><use href="assets/icons.svg#print"/></svg></button><button class="icon-btn sm" type="button" id="histRefresh" aria-label="تحديث"><svg class="i"><use href="assets/icons.svg#refresh"/></svg></button></span></div>
+    <ul class="hist hist-rows" id="histList"></ul>
+  </section>
+
+  <!-- 11. Profile & settings -->
+  <section class="screen form scroll profile" data-screen="profile" data-name="Profile & settings">
+    <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2>حسابي</h2></div>
+    <div class="me"><div class="avatar-wrap"><span class="avatar lg user" aria-hidden="true">أم</span><button class="avatar-edit" type="button" id="avatarEdit" aria-label="تغيير الصورة الشخصية"><svg class="i"><use href="assets/icons.svg#camera"/></svg></button></div><b>أحمد محمد علي</b>
+      <input type="file" id="avatarCam" accept="image/*" capture="user" hidden><input type="file" id="avatarLib" accept="image/*" hidden></div>
+    <div class="acct"><div><small>رقم الحساب</small><b dir="ltr">77 •• •• 12</b></div><button class="icon-btn" type="button" id="myQr" aria-label="رمز QR الخاص بي"><svg class="i"><use href="assets/icons.svg#qr-code"/></svg></button></div>
+    <h3 class="grp">الخصوصية والأمان</h3>
+    <div class="rows">
+      <button class="row" type="button" id="changePin"><svg class="i"><use href="assets/icons.svg#lock"/></svg><span>تغيير الرمز السري</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="trustedDevice"><svg class="i"><use href="assets/icons.svg#device"/></svg><span>تغيير الجهاز المعتمد</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <label class="row" data-bio="login"><svg class="i"><use href="assets/icons.svg#fingerprint"/></svg><span>الدخول بالبصمة</span><input type="checkbox" class="switch" checked></label>
+      <label class="row" data-bio="auto"><svg class="i"><use href="assets/icons.svg#face-id"/></svg><span>إظهار البصمة تلقائياً</span><input type="checkbox" class="switch" checked></label>
+      <label class="row" data-bio="confirm"><svg class="i"><use href="assets/icons.svg#shield-check"/></svg><span>تأكيد العمليات بالبصمة</span><input type="checkbox" class="switch" id="bioConfirm" checked></label>
+    </div>
+    <h3 class="grp">إعدادات إضافية</h3>
+    <div class="rows">
+      <button class="row" type="button" id="langRow"><svg class="i"><use href="assets/icons.svg#language"/></svg><span>اللغة</span><em>العربية</em><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="themeRow"><svg class="i"><use href="assets/icons.svg#theme"/></svg><span>المظهر</span><em id="themeVal">نهاري</em><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="updateRow"><svg class="i"><use href="assets/icons.svg#update"/></svg><span>تحديث التطبيق</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+    </div>
+    <h3 class="grp">حول التطبيق</h3>
+    <div class="rows">
+      <button class="row" type="button" id="aboutRow"><svg class="i"><use href="assets/icons.svg#info"/></svg><span>حول التطبيق</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="socialRow"><svg class="i"><use href="assets/icons.svg#chat"/></svg><span>مواقع التواصل</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="shareRow"><svg class="i"><use href="assets/icons.svg#share"/></svg><span>مشاركة التطبيق</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+    </div>
+    <div class="rows"><button class="row danger-row" type="button" id="logout"><svg class="i"><use href="assets/icons.svg#logout"/></svg><span>تسجيل الخروج</span></button></div>
+  </section>
+
+  <!-- 12. Scan QR -->
+  <section class="screen scan-screen" data-screen="scan" data-name="Scan QR">
+    <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2>مسح رمز QR</h2></div>
+    <div class="viewfinder" id="viewfinder" role="button" tabindex="0" aria-label="منطقة المسح"><i></i><i></i><i></i><i></i><span class="scan-line"></span></div>
+    <p class="scan-hint" id="scanHint">وجّه الكاميرا نحو رمز الكاشير أو التاجر أو الوكيل.</p>
+    <div class="scan-tools">
+      <button type="button" id="scanFlash" aria-pressed="false"><svg class="i"><use href="assets/icons.svg#flash"/></svg><span>الفلاش</span></button>
+      <button type="button" id="scanGallery"><svg class="i"><use href="assets/icons.svg#image"/></svg><span>من الصور</span></button>
+      <button type="button" id="scanMine"><svg class="i"><use href="assets/icons.svg#qr-code"/></svg><span>رمزي</span></button>
+    </div>
+  </section>
+
+  <!-- 13. Notifications -->
+  <section class="screen form scroll" data-screen="notif" data-name="Notifications">
+    <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2>الإشعارات</h2>
+      <span class="bar-end"><button class="link-btn" type="button" id="notifRead">تحديد الكل كمقروء</button></span></div>
+    <ul class="hist notif" id="notifList"></ul>
+  </section>
+
+  <!-- All services in one place (tab bar, 22-12-2026) -->
+  <section class="screen form scroll" data-screen="services" data-name="All services">
+    <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2>كل الخدمات</h2></div>
+    <div class="f-box search"><svg class="i"><use href="assets/icons.svg#search"/></svg><input id="allSearch" type="search" placeholder="ابحث عن خدمة" aria-label="ابحث عن خدمة" autocomplete="off"></div>
+    <div class="svc all" id="allSvc"></div>
+  </section>
+
+  <!-- Statistics & reports -->
+  <section class="screen stats form scroll" data-screen="stats" data-name="Statistics & reports">
+    <div class="pl-top st-top">
+      <button class="back pl-btn" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <div class="pl-seg st-seg" role="tablist" aria-label="الفترة"><span class="pl-thumb st-thumb" aria-hidden="true"></span>
+        <button type="button" role="tab" data-per="m" aria-selected="true"><span>هذا الشهر</span></button>
+        <button type="button" role="tab" data-per="6" aria-selected="false"><span>آخر 6 أشهر</span></button>
+      </div>
+    </div>
+    <h1 class="st-h">الإحصائيات والتقارير</h1>
+    <div id="stBody"></div>
+  </section>
+
+  <!-- Branches & ATMs: full-screen map -->
+  <section class="screen places" data-screen="places" data-name="Branches & ATMs">
+    <svg class="lg-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><filter id="lgSeg" x="0" y="0" width="304" height="48" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="assets/glass/seg-map.png" x="0" y="0" width="304" height="48" preserveAspectRatio="none" result="map"/><feGaussianBlur in="SourceGraphic" stdDeviation="2.6" result="soft"/><feDisplacementMap in="soft" in2="map" scale="20" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="lgBtn" x="0" y="0" width="48" height="48" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="assets/glass/btn-map.png" x="0" y="0" width="48" height="48" preserveAspectRatio="none" result="map"/><feGaussianBlur in="SourceGraphic" stdDeviation="2.6" result="soft"/><feDisplacementMap in="soft" in2="map" scale="20" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+    <div class="map" id="map" dir="ltr"><div class="map-layer" id="mapTiles"></div><div class="map-layer" id="mapPins"></div><small class="map-osm">© Esri, OpenStreetMap</small></div>
+    <div class="pl-top">
+      <button class="back pl-btn" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <div class="pl-seg" role="tablist" aria-label="نوع الموقع"><span class="pl-thumb" aria-hidden="true"></span>
+        <button type="button" role="tab" data-pt="branch" aria-selected="true"><svg class="i"><use href="assets/icons.svg#bank"/></svg><span>الفروع</span></button>
+        <button type="button" role="tab" data-pt="atm" aria-selected="false"><svg class="i"><use href="assets/icons.svg#cash"/></svg><span>الصرافات الآلية</span></button>
+      </div>
+    </div>
+    <div class="pl-zoom"><div class="pl-layers" role="group" aria-label="نوع الخريطة"><button type="button" data-layer="map" aria-pressed="true" aria-label="الخريطة"><svg class="i"><use href="assets/icons.svg#map"/></svg></button><button type="button" data-layer="sat" aria-pressed="false" aria-label="القمر الصناعي"><svg class="i"><use href="assets/icons.svg#satellite"/></svg></button></div><button class="pl-btn" type="button" data-zoom="1" aria-label="تكبير"><svg class="i"><use href="assets/icons.svg#plus"/></svg></button><button class="pl-btn" type="button" data-zoom="-1" aria-label="تصغير"><svg class="i"><use href="assets/icons.svg#minus"/></svg></button></div>
+    <div class="pl-card" id="plCard" aria-live="polite"></div>
+  </section>
+
+  <!-- 14. Support chat -->
+  <section class="screen chat-screen" data-screen="chat" data-name="Support chat">
+    <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <div class="agent"><span class="avatar sm" aria-hidden="true"><svg class="i"><use href="assets/icons.svg#support"/></svg></span><div><b>خدمة العملاء</b><small>متصل الآن</small></div></div>
+      <span class="bar-end"><a class="icon-btn sm" id="chatWa" href="https://wa.me/25377031111" target="_blank" rel="noopener" aria-label="واتساب"><svg class="i"><use href="assets/icons.svg#soc-whatsapp"/></svg></a><a class="icon-btn sm" id="chatCall" href="tel:6666" aria-label="اتصال"><svg class="i"><use href="assets/icons.svg#phone"/></svg></a></span></div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="chips" id="chips"></div>
+    <form class="composer" id="composer" autocomplete="off"><input id="chatIn" placeholder="اكتب رسالتك…" aria-label="رسالتك"><button class="send" type="submit" aria-label="إرسال"><svg class="i"><use href="assets/icons.svg#send"/></svg></button></form>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sheet-wrap" id="sheetWrap" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+</main>
+
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

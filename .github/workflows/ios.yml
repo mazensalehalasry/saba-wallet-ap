@@ -1,4 +1,4 @@
-# Unsigned iOS build (no Apple account). The .ipa is signed on the user's side with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
+# Unsigned iOS build of Prototype-v3 (capacitor/www). Sign and install with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
 name: Build iOS (unsigned)
 on:
   workflow_dispatch:
@@ -7,22 +7,19 @@ on:
 jobs:
   ipa:
     runs-on: macos-latest
+    defaults: { run: { working-directory: capacitor } }
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
-      - name: Create the iOS project
-        run: |
-          flutter create --platforms=ios --org com.sabaafrican.prototype --project-name saba_wallet .
-          rm -rf test
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Saba Wallet" ios/Runner/Info.plist
-      - run: flutter pub get
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx cap add ios
+      - run: npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#006878' --splashBackgroundColorDark '#006878'
+      - run: npx cap sync ios
       - name: Build (no code signing)
         run: |
-          flutter build ios --release --no-codesign 2> err.txt || { echo "::error title=ios build::$(tail -c 3000 err.txt | tr '\n' ' ')"; exit 1; }
-      - name: Package .ipa
-        run: |
-          mkdir Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet 2> err.txt || { echo "::error title=xcode::$(tail -c 3000 err.txt | tr '\n' ' ')"; exit 1; }
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           zip -qr saba-wallet-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: saba-wallet-ios, path: saba-wallet-unsigned.ipa }
+        with: { name: saba-wallet-ios, path: capacitor/saba-wallet-unsigned.ipa }

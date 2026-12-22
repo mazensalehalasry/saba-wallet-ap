@@ -1,41 +1,27 @@
-# Builds the Android APK in the cloud (user 22-12): Smart App Control blocks the Flutter SDK on the design PC.
-# The android/ folder is generated here, so the repo keeps only lib/, assets/ and pubspec.yaml.
+# Android APK = Prototype-v3 itself (capacitor/www) inside a native shell, so the phone shows exactly the prototype.
 name: Build APK
 on:
-  push: { branches: [main] }
-  workflow_dispatch: {}
+  workflow_dispatch:
+  push:
+    branches: [main]
 jobs:
   apk:
     runs-on: ubuntu-latest
+    defaults: { run: { working-directory: capacitor } }
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: '17' }
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
-      - name: Generate the Android project
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install --no-audit --no-fund
+      - run: npx cap add android
+      - run: npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#006878' --splashBackgroundColorDark '#006878'
+      - run: npx cap sync android
+      - name: Build
+        working-directory: capacitor/android
         run: |
-          flutter create --platforms=android --org com.sabaafrican.prototype --project-name saba_wallet .
-          rm -rf test   # the sample test flutter create adds
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i 's|android:label="saba_wallet"|android:label="Saba Wallet"|' $M
-          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' $M
-          sed -i 's|<queries>|<queries>\n        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>\n        <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>|' $M
-          grep -n "INTERNET\|label\|scheme" $M
-      - run: flutter pub get
-      - name: Analyze (errors go to the run summary)
-        run: |
-          set +e
-          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1; s=$?
-          E=$(grep -E '^ *error' analyze.txt | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'); [ -n "$E" ] && echo "::error title=analyze::$E"
-          cat analyze.txt; exit $s
-      - name: Build APK (errors go to the run summary)
-        run: |
-          set +e
-          flutter build apk --release > build.txt 2>&1; s=$?
-          if [ $s -ne 0 ]; then E=$(grep -E 'Error|error:|FAILURE|What went wrong' -A3 build.txt | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'); echo "::error title=build::$E"; fi
-          cat build.txt; exit $s
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -q 2> err.txt || { echo "::error title=gradle::$(tail -c 3000 err.txt | tr '\n' ' ')"; exit 1; }
       - uses: actions/upload-artifact@v4
-        with:
-          name: saba-wallet-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+        with: { name: saba-wallet-apk, path: capacitor/android/app/build/outputs/apk/debug/app-debug.apk }

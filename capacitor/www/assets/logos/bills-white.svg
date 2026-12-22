@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11.18 6.38">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <g id="Footer">
+    <path class="cls-1" d="M5.75,5.16c-.68,0-1.22.54-1.23,1.22h2.44C6.96,5.7,6.42,5.16,5.75,5.16"/>
+    <path class="cls-1" d="M5.87,1.97c.12.08.26.11.4.11.27,0,.51-.14.66-.33l2.3,1.51c-.06.11-.11.25-.11.4,0,.27.14.5.34.66l-1.36,2.06h1.14l1.94-2.97L6.01,0,1.83,6.38h1.14L5.87,1.97Z"/>
+    <polygon class="cls-1" points="2.57 1.01 1.03 .72 0 6.38 .42 6.38 2.57 1.01"/>
+    <polygon class="cls-1" points="5.03 .81 3.34 .12 .84 6.38 1.38 6.38 5.03 .81"/>
+  </g>
+</svg>

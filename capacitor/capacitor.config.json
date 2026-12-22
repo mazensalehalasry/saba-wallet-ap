@@ -1,0 +1,4 @@
+{ "appId": "com.sabaafrican.prototype.wallet", "appName": "Saba Wallet", "webDir": "www",
+  "backgroundColor": "#006878",
+  "android": { "adjustMarginsForEdgeToEdge": "disable" },
+  "ios": { "contentInset": "never" } }

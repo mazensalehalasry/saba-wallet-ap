@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <!-- man with a short beard, same flat style as avatar-1 -->
+  <path d="M66 742c0-118 60-209 170-209h328c110 0 170 91 170 209z" fill="#00343C"/>
+  <path d="M338 420h124v150a62 62 0 0 1-124 0z" fill="#7A4A2E"/>
+  <path d="M338 430h124v40c-36 26-88 26-124 0z" fill="#653B23"/>
+  <circle cx="264" cy="288" r="32" fill="#7A4A2E"/><circle cx="536" cy="288" r="32" fill="#7A4A2E"/>
+  <path d="M276 290c0-86 56-130 124-130s124 44 124 130c0 100-56 162-124 162s-124-62-124-162z" fill="#7A4A2E"/>
+  <path d="M276 300c0 80 48 152 124 152s124-72 124-152c-6 40-20 60-40 70-14-30-48-40-84-40s-70 10-84 40c-20-10-34-30-40-70z" fill="#1E120C"/>
+  <path d="M368 390c20 10 44 10 64 0" fill="none" stroke="#9A6444" stroke-width="9" stroke-linecap="round"/>
+  <path d="M262 282c-12-94 48-140 130-140s140 46 130 140c-14-40-40-62-70-74-40 22-110 26-170 18-12 18-18 36-20 56z" fill="#1E120C"/>
+  <g fill="none" stroke="#1E120C" stroke-width="9" stroke-linecap="round">
+    <path d="M326 252c16-10 34-12 50-4M424 248c16-8 34-6 50 4"/>
+    <path d="M402 280l-20 56c-2 8 2 12 10 12h18"/>
+  </g>
+  <circle cx="352" cy="284" r="10" fill="#1E120C"/><circle cx="448" cy="284" r="10" fill="#1E120C"/>
+</svg>
