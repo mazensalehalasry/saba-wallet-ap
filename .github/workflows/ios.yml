@@ -15,10 +15,10 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx cap add ios
       - run: npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#006878' --splashBackgroundColorDark '#006878'
-      - run: npx cap sync ios
+      - run: npx cap sync ios # CocoaPods: the Capacitor module lives in the workspace, not the bare project
       - name: Build (no code signing)
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > out.txt 2>&1 || { echo "::error title=xcode::$(grep -iE 'error|not installed' out.txt | head -c 3000 | tr '\n' ' ')"; exit 1; }
+          xcodebuild $( [ -d ios/App/App.xcworkspace ] && echo "-workspace ios/App/App.xcworkspace" || echo "-project ios/App/App.xcodeproj" ) -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > out.txt 2>&1 || { echo "::error title=xcode::$(grep -iE 'error|not installed' out.txt | head -c 3000 | tr '\n' ' ')"; exit 1; }
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           zip -qr saba-wallet-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
