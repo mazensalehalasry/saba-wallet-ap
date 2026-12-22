@@ -1381,3 +1381,21 @@ html.app body { padding: 0; gap: 0; }
 html.app .review-bar { display: none; }
 html.app .device { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; zoom: 1; }
 html.app .statusbar > * { visibility: hidden; }
+/* ===== Android (user 22-12): same layout and functions, Material-style flat surfaces instead of Liquid Glass.
+   No backdrop blur or SVG refraction (the slow part on Android); iOS keeps the glass. ===== */
+.device[data-os="android"] *, .device[data-os="android"] *::before, .device[data-os="android"] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* specular sheens and lens rims off */
+.device[data-os="android"] :is(.tabbar, .back, .icon-btn, .glass-actions button, .profile-pill)::before,
+.device[data-os="android"] :is(.tabbar, .back, .icon-btn, .glass-actions button, .profile-pill)::after { display: none !important; }
+/* bottom bar: solid surface with Material elevation */
+.device[data-os="android"] .tabbar { background: var(--bg-surface) !important; box-shadow: 0 2px 6px rgba(0,40,48,.10), 0 10px 24px -8px rgba(0,40,48,.28) !important; }
+.device[data-os="android"][data-theme="dark"] .tabbar { box-shadow: 0 10px 24px -8px rgba(0,0,0,.6) !important; }
+/* controls on the teal hero: flat white tint, no glow */
+.device[data-os="android"] :is(.glass-actions button, .profile-pill, :is(.home-hero, .home-top) .icon-btn, .scan-tools button) { background: rgba(255,255,255,.13) !important; box-shadow: none !important; }
+/* back and header buttons on light pages: solid surface with a hairline */
+.device[data-os="android"] :is(.form .back, .svc-head .back, .bar .icon-btn, .lang-pill) { background: var(--bg-surface) !important; box-shadow: 0 0 0 1px var(--border), 0 2px 6px -2px rgba(0,40,48,.18) !important; }
+/* home status bar band: solid hero colour */
+.device[data-os="android"]:has(.home.active) .statusbar { background: var(--teal-900); }
+.device[data-os="android"][data-theme="dark"]:has(.home.active) .statusbar { background: #0E2A2F; }
+/* branches & ATMs map controls: solid cards */
+.device[data-os="android"] :is(.pl-btn, .pl-seg, .pl-layers, .pl-slide, .pin-name) { background: var(--bg-surface) !important; }
