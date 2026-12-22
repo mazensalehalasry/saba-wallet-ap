@@ -26,13 +26,13 @@ jobs:
         run: |
           set +e
           flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1; s=$?
-          { echo '```'; grep -E '^ *error' analyze.txt | head -80; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          E=$(grep -E '^ *error' analyze.txt | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'); [ -n "$E" ] && echo "::error title=analyze::$E"
           cat analyze.txt; exit $s
       - name: Build APK (errors go to the run summary)
         run: |
           set +e
           flutter build apk --release > build.txt 2>&1; s=$?
-          if [ $s -ne 0 ]; then { echo '```'; grep -E 'Error|error:|FAILURE|What went wrong' -A3 build.txt | head -80; echo '```'; } >> $GITHUB_STEP_SUMMARY; fi
+          if [ $s -ne 0 ]; then E=$(grep -E 'Error|error:|FAILURE|What went wrong' -A3 build.txt | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'); echo "::error title=build::$E"; fi
           cat build.txt; exit $s
       - uses: actions/upload-artifact@v4
         with:
