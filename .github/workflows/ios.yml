@@ -1,0 +1,28 @@
+# Unsigned iOS build (no Apple account). The .ipa is signed on the user's side with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
+name: Build iOS (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Create the iOS project
+        run: |
+          flutter create --platforms=ios --org com.sabaafrican.prototype --project-name saba_wallet .
+          rm -rf test
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Saba Wallet" ios/Runner/Info.plist
+      - run: flutter pub get
+      - name: Build (no code signing)
+        run: |
+          flutter build ios --release --no-codesign 2> err.txt || { echo "::error title=ios build::$(tail -c 3000 err.txt | tr '\n' ' ')"; exit 1; }
+      - name: Package .ipa
+        run: |
+          mkdir Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr saba-wallet-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: saba-wallet-ios, path: saba-wallet-unsigned.ipa }
