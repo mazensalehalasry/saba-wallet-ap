@@ -1526,6 +1526,38 @@ if (current) placeTabbar(Object.keys(screens).find(k => screens[k] === current))
 // the tab order flips with the language (RTL/LTR): move the indicator back under the current tab
 new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] === current); if (k) placeTabbar(k); }).observe($('#device'), { attributes: true, attributeFilter: ['dir'] });
 
+/* Apple's own tab bar on iPhone, iOS 26 and later (user 23-12): the app draws it over the page, with Apple's lens (capacitor/ios-glass.sh, SabaTabs).
+   The page's bar stays underneath as the plan: it gives the place, the icons and the names, takes the taps, and shows whenever a sheet, the tour or the lock is on top. */
+(() => {
+  const native = window.webkit?.messageHandlers?.sabaTabs; if (!native) return;
+  device.classList.add('nt');
+  const wraps = ['#sheetWrap', '#tour', '#lockWrap'].map(s => $(s)), box = (e, x = 0, y = 0) => [e.offsetLeft + x, e.offsetTop + y, e.offsetWidth, e.offsetHeight];
+  let sent = '', icons = null, tone = '', wait = 0;
+  const draw = async () => { // the brand's two-colour icons from icons.svg, as pictures in the colours the page uses now
+    const doc = new DOMParser().parseFromString(await (await fetch('assets/icons.svg')).text(), 'image/svg+xml');
+    return Promise.all(Object.values(TABS).map(async s => {
+      const svg = $('svg', $(s, tabbar)), css = getComputedStyle(svg), g = doc.getElementById($('use', svg).getAttribute('href').split('#')[1]);
+      const src = `<svg xmlns="http://www.w3.org/2000/svg" width="78" height="78" ${[...g.attributes].filter(a => a.name !== 'id' && a.name !== 'xmlns').map(a => `${a.name}="${a.value}"`).join(' ')}>${g.innerHTML}</svg>`
+        .replace(/var\(--icon-accent, ?currentColor\)/g, css.getPropertyValue('--icon-accent').trim() || css.color).replace(/currentColor/g, css.color);
+      const img = new Image(); img.src = 'data:image/svg+xml,' + encodeURIComponent(src); await img.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: 78, height: 78 }); c.getContext('2d').drawImage(img, 0, 0, 78, 78); return c.toDataURL().split(',')[1];
+    }));
+  };
+  const sync = async () => {
+    if (tone !== device.dataset.theme) { const now = tone = device.dataset.theme; await new Promise(r => setTimeout(r, 450)); /* the icons fade to their new colour */ const l = await draw(); if (now !== tone) return; icons = l; }
+    if (!icons) return;
+    const under = wraps.some(w => !w.hidden) || device.matches('.locked, .veil'), off = tabbar.classList.contains('tb-off'), scan = $('.scan', tabbar);
+    const msg = { show: under ? 'under' : off ? 'off' : 'on', at: Object.values(TABS).findIndex(s => $(s, tabbar).hasAttribute('aria-current')), dark: tone === 'dark', rtl: getComputedStyle(device).direction === 'rtl', small: tabbar.classList.contains('tb-min') && getComputedStyle(tabbar).transform !== 'none',
+      bar: box(tabbar), pay: box(scan, tabbar.offsetLeft, tabbar.offsetTop), names: [...Object.values(TABS), '.scan'].map(s => $(s, tabbar).getAttribute('aria-label')), icons };
+    const key = JSON.stringify(msg); if (key === sent) return; sent = key; native.postMessage(msg);
+    clearTimeout(wait); if (under) tabbar.classList.remove('tb-plan'); else wait = setTimeout(() => tabbar.classList.add('tb-plan'), 90); // Apple's bar is up before ours goes
+  };
+  window.nativeTab = i => (i < 0 ? $('.scan', tabbar) : $(Object.values(TABS)[i], tabbar)).click();
+  const seen = new MutationObserver(sync); seen.observe(device, { attributes: true, attributeFilter: ['class', 'dir', 'data-theme'] });
+  seen.observe(tabbar, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-current', 'aria-label'] }); wraps.forEach(w => seen.observe(w, { attributes: true, attributeFilter: ['hidden'] }));
+  addEventListener('resize', sync); sync();
+})();
+
 /* Glass touch on iPhone (user 23-12), like Apple's interactive glass: it swells under the finger, leans and stretches towards it,
    lights up where it is touched, and wobbles back when let go. A real spring, so a quick tap also bounces. Android keeps its own press. */
 (() => {

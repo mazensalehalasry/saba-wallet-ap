@@ -1832,3 +1832,8 @@ html.app.dev-on .statusbar > * { visibility: visible; }
 /* drawings in the middle of their button (23-12): a bare svg sat on the text line, 3 px too high */
 .keypad svg { display: block; margin: auto; } .avatar-edit { padding: 0; }
 .device.device[data-theme="light"] .tabbar button:not(.scan):is(:active, .near) svg.i { color: var(--teal); } /* the pale tone faded on the light capsule */
+
+/* iPhone with Apple's own tab bar (user 23-12): the four tabs in one bar and Saba Pay as a round button beside it. Ours is the plan under Apple's: same places, seen only behind a sheet, the tour or the lock */
+#device.nt .tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; margin-inline-end: 72px; }
+#device.nt .tabbar .scan { position: absolute; inset-inline-end: -72px; top: 0; width: 62px !important; height: 62px !important; border-radius: 31px !important; }
+#device.nt .tabbar.tb-plan { visibility: hidden; }
