@@ -1,6 +1,6 @@
 #!/bin/sh
 # CI only, after the .ipa is saved: runs the app on an iOS 26 simulator and fails unless WebKit applies the glass material.
-export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer
 APP_ID=com.sabaafrican.prototype.wallet
 cat >> ios/App/App/public/index.html <<'HTML'
 <script>
