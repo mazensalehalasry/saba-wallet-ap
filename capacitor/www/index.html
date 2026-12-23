@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>/* installed app (Capacitor) or ?app=1: full screen, no review bar */ if (window.Capacitor?.isNativePlatform?.() || /[?&]app=1/.test(location.search)) document.documentElement.classList.add('app');</script>
+<script>/* installed app (Capacitor) or ?app=1: full screen, no review bar */ if (window.Capacitor?.isNativePlatform?.() || /[?&]app=1/.test(location.search)) { document.documentElement.classList.add('app'); document.querySelector('meta[name=viewport]').content += ', maximum-scale=1, user-scalable=no'; /* an app never zooms */ }</script>
 <title>Saba Wallet — App prototype</title>
 <meta name="claude:search" content="Clickable prototype of the Saba Wallet mobile app in Arabic, shown in a phone frame. You sign in with a sample wallet number and PIN, then browse the home screen, balance cards, services, transfers with receipts, Saba Pay, history, notifications, support chat and settings in light or dark mode. Sample data only.">
 <link rel="stylesheet" href="styles.css">
@@ -14,6 +14,10 @@
   <label>Écran
     <select id="jump" aria-label="Go to screen"></select>
   </label>
+  <label>Device
+    <select id="devPick" aria-label="Phone or tablet"></select>
+  <button id="navToggle" type="button" hidden></button>
+  </label>
   <button id="themeToggle" type="button" aria-pressed="false">🌙 Dark</button>
   <button id="netToggle" type="button" aria-pressed="false">📶 Online</button>
   <button id="osToggle" type="button">📱 Android</button>
@@ -22,6 +26,8 @@
   <button id="testLock" type="button" title="Warning now, lock 4 seconds later (real app: 2 minutes, then 20 seconds)">⏱ Test time-out</button>
   <span class="demo">Demo: wallet <b>77 12 34 12</b> · PIN <b>1234</b> · any other 77 number = new customer</span>
 </header>
+
+<div class="dev" id="dev" hidden><iframe title="Saba Wallet on the chosen device"></iframe><div class="dev-nav" aria-hidden="true"><i></i><i></i><i></i></div></div>
 
 <main class="device" id="device" data-theme="light" dir="rtl" lang="ar">
   <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="sb-right">▂▄▆ ᯤ ▭</span></div>
@@ -155,7 +161,7 @@
       <div class="reg-step" data-step="1">
         <h1 class="a-h">من أنت؟</h1>
         <p class="a-p">كما هو مكتوب في وثيقة هويتك.</p>
-        <div class="f" data-f="name"><label for="rName">الاسم الكامل</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#user"/></svg><input id="rName" autocomplete="name" placeholder=" "></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل اسمك الكامل كما في هويتك.</span></p></div>
+        <div class="f" data-f="name"><label for="rName">الاسم الكامل</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#user"/></svg><input id="rName" autocorrect="off" autocapitalize="words" spellcheck="false" autocomplete="name" placeholder=" "></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل اسمك الكامل كما في هويتك.</span></p></div>
         <div class="f" data-f="gender"><span class="lbl" id="gLbl">الجنس</span><div class="seg" role="radiogroup" aria-labelledby="gLbl"><button type="button" role="radio" aria-checked="false" data-v="m">ذكر</button><button type="button" role="radio" aria-checked="false" data-v="f">أنثى</button></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>اختر الجنس.</span></p></div>
         <div class="f" data-f="dob"><label for="rDob">تاريخ الميلاد</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#calendar"/></svg><input id="rDob" type="date" required></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل تاريخ ميلادك.</span></p></div>
         <div class="f" data-f="nat"><label for="rNat">الجنسية</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#language"/></svg><select id="rNat" required><option value="" disabled hidden selected></option><option>جيبوتي</option><option>إثيوبيا</option><option>الصومال</option><option>اليمن</option><option>فرنسا</option><option>أخرى</option></select><svg class="i"><use href="assets/icons.svg#chevron-down"/></svg></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>اختر جنسيتك.</span></p></div>
@@ -164,7 +170,7 @@
         <h1 class="a-h">وثيقة هويتك</h1>
         <p class="a-p">هوية سارية، قد تُطلب في الفرع أو لدى الوكيل.</p>
         <div class="f" data-f="idtype"><label for="rType">نوع الهوية</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#id-card"/></svg><select id="rType" required><option value="" disabled hidden selected></option><option>بطاقة هوية وطنية</option><option>جواز سفر</option><option>بطاقة إقامة</option></select><svg class="i"><use href="assets/icons.svg#chevron-down"/></svg></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>اختر نوع الهوية.</span></p></div>
-        <div class="f" data-f="idnum"><label for="rId">رقم الهوية</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#key"/></svg><input id="rId" autocomplete="off" placeholder=" "></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل رقم هويتك.</span></p></div>
+        <div class="f" data-f="idnum"><label for="rId">رقم الهوية</label><div class="f-box"><svg class="i"><use href="assets/icons.svg#key"/></svg><input id="rId" autocorrect="off" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder=" "></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل رقم هويتك.</span></p></div>
         <div class="two">
           <div class="f" data-f="issue"><label for="rIssue">تاريخ الإصدار</label><div class="f-box"><input id="rIssue" type="date" required></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>أدخل تاريخاً سابقاً.</span></p></div>
           <div class="f" data-f="expiry"><label for="rExp">تاريخ الانتهاء</label><div class="f-box"><input id="rExp" type="date" required></div><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>هذه الهوية منتهية الصلاحية.</span></p></div>
@@ -246,12 +252,12 @@
       <div class="ads-dots" role="tablist" aria-label="اختر عرضاً"></div>
     </div>
 
-    <nav class="svc" id="svc" aria-label="الخدمات"></nav>
+    <div class="home-cols"><nav class="svc" id="svc" aria-label="الخدمات"></nav>
     <section class="recent" aria-labelledby="recentTitle">
       <div class="recent-head"><h2 id="recentTitle">آخر العمليات</h2><button class="link-btn" type="button" data-go="history">عرض الكل</button></div>
       <ul class="hist hist-rows" data-max="10"></ul>
       <button class="btn secondary recent-all" type="button" data-go="history">عرض العمليات كاملة<svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button>
-    </section>
+    </section></div>
    </div>
 
     <svg class="lg-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
@@ -296,7 +302,15 @@
   <section class="screen form scroll" data-screen="history" data-name="Transaction history">
     <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2>سجل العمليات</h2>
       <span class="bar-end"><button class="icon-btn sm" type="button" id="histPrint" aria-label="طباعة"><svg class="i"><use href="assets/icons.svg#print"/></svg></button><button class="icon-btn sm" type="button" id="histRefresh" aria-label="تحديث"><svg class="i"><use href="assets/icons.svg#refresh"/></svg></button></span></div>
-    <ul class="hist hist-rows" id="histList"></ul>
+    <div class="hf"><label><select id="hfOp" aria-label="نوع العملية"></select><svg class="i"><use href="assets/icons.svg#chevron-down"/></svg></label><label><select id="hfCur" aria-label="العملة"></select><svg class="i"><use href="assets/icons.svg#chevron-down"/></svg></label></div>
+    <ul class="hist hist-rows" id="histList" aria-live="polite"></ul>
+  </section>
+
+  <!-- 10b. Custom search over every service (user 23-12) -->
+  <section class="screen form scroll" data-screen="search" data-name="Custom search">
+    <div class="bar"><button class="back" type="button" data-go="stats" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2>بحث مخصص</h2>
+      <span class="bar-end"><button class="icon-btn sm" type="button" id="sfOpen" aria-label="فلتر"><svg class="i"><use href="assets/icons.svg#filter"/></svg></button><button class="icon-btn sm" type="button" id="sfExport" aria-label="تصدير"><svg class="i"><use href="assets/icons.svg#share"/></svg></button></span></div>
+    <div id="sfBody" aria-live="polite"></div>
   </section>
 
   <!-- 11. Profile & settings -->
@@ -355,6 +369,22 @@
     <div class="svc all" id="allSvc"></div>
   </section>
 
+  <!-- Digital store -->
+  <section class="screen form scroll store" data-screen="store" data-name="Digital store">
+    <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2>المتجر الرقمي</h2></div>
+    <div class="f-box search"><svg class="i"><use href="assets/icons.svg#search"/></svg><input id="stSearch" type="search" placeholder="ابحث عن علامة أو دولة" aria-label="ابحث عن علامة أو دولة" autocomplete="off"></div>
+    <div class="chips st-chips" id="stCats" role="group" aria-label="أقسام المتجر"></div>
+    <div id="stList"></div>
+  </section>
+  <section class="screen form brand" data-screen="brand" data-name="Store: one brand">
+    <div class="bar"><button class="back" type="button" id="brBack" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button><h2 id="brTitle" data-raw></h2><div class="bar-end"><button class="icon-btn sm" type="button" id="brFav" aria-pressed="false" aria-label="إضافة إلى المفضلة"><svg class="i"><use href="assets/icons.svg#heart"/></svg></button></div></div>
+    <div id="brBody"></div>
+    <div class="br-buy" id="brBuy">
+      <div class="seg" role="radiogroup" aria-label="الدفع من"><button type="button" role="radio" data-cur="DJF" aria-checked="true">الحساب الرئيسي</button><button type="button" role="radio" data-cur="USD" aria-checked="false">حساب الدولار</button></div>
+      <div class="br-pay"><div><small>الإجمالي</small><b id="brTotal">—</b></div><button class="btn primary" type="button" id="brNext" disabled>شراء</button></div>
+    </div>
+  </section>
+
   <!-- Statistics & reports -->
   <section class="screen stats form scroll" data-screen="stats" data-name="Statistics & reports">
     <div class="pl-top st-top">
@@ -364,7 +394,7 @@
         <button type="button" role="tab" data-per="6" aria-selected="false"><span>آخر 6 أشهر</span></button>
       </div>
     </div>
-    <h1 class="st-h">الإحصائيات والتقارير</h1>
+    <div class="st-title"><h1 class="st-h">الإحصائيات والتقارير</h1><button class="icon-btn sm" type="button" data-go="search" aria-label="بحث مخصص"><svg class="i"><use href="assets/icons.svg#search"/></svg></button></div>
     <div id="stBody"></div>
   </section>
 
@@ -418,6 +448,7 @@
 </main>
 
 <script src="i18n.js"></script>
+<script src="store.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

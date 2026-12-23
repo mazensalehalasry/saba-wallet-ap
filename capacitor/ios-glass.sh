@@ -3,6 +3,7 @@
 # shortcut: _setUseSystemAppearance is private to WebKit and App Store review can refuse it, use UIGlassEffect in the store app
 set -e
 cd ios/App/App
+plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationPortrait"]' Info.plist # portrait only, like the design
 cat >> AppDelegate.swift <<'SWIFT'
 
 import WebKit

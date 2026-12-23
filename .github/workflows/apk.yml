@@ -16,8 +16,10 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm install --no-audit --no-fund
       - run: npx cap add android
+      - run: sh android-nav.sh # keep the app above the three system buttons
       - run: npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#006878' --splashBackgroundColorDark '#006878'
       - run: npx cap sync android
+      - run: sed -i '0,/<activity/s//<activity android:windowSoftInputMode="adjustResize"/' android/app/src/main/AndroidManifest.xml && grep -q 'adjustResize' android/app/src/main/AndroidManifest.xml && grep -q 'smallestScreenSize' android/app/src/main/AndroidManifest.xml # opening a foldable must not restart the app; upright on phones: android-nav.sh
       - name: Build
         working-directory: capacitor/android
         run: |
@@ -26,3 +28,23 @@ jobs:
           echo "::error title=gradle::$(tail -c 3000 err.txt | tr '\n' ' ')"; exit 1
       - uses: actions/upload-artifact@v4
         with: { name: saba-wallet-apk, path: capacitor/android/app/build/outputs/apk/debug/app-debug.apk }
+  nav: # the app above the three buttons, on a real Android 15 system
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v5
+        with: { name: saba-wallet-apk }
+      - name: Test on the emulator
+        run: |
+          sudo chmod 666 /dev/kvm; export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin
+          IMG='system-images;android-35;google_apis;x86_64'
+          yes | sdkmanager --install "$IMG" emulator platform-tools > /dev/null; echo no | avdmanager create avd -n t -k "$IMG" -d pixel_7
+          emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emu.txt 2>&1 &
+          timeout 400 sh -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { echo "::error title=emulator::$(tail -c 1500 emu.txt | tr '\n' ' ')"; exit 1; }
+          sleep 15; adb install -r app-debug.apk && node capacitor/android-nav-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: nav-screenshots, path: nav-*.png, if-no-files-found: ignore }

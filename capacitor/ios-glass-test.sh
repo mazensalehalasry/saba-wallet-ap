@@ -19,11 +19,11 @@ DEV=$(xcrun simctl list devices available | awk '/^-- iOS 26/{on=1;next} /^--/{o
 [ -n "$DEV" ] || { echo "::error title=glass::no iOS 26 simulator on this machine"; exit 1; }
 xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b > /dev/null
 xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/App.app
-xcrun simctl launch --console-pty "$DEV" $APP_ID > app.txt 2>&1 &
-i=0; until grep -q GLASSTEST app.txt || [ $i -ge 90 ]; do sleep 1; i=$((i + 1)); done
+xcrun simctl launch --console-pty "$DEV" $APP_ID > app.txt 2>&1 & # the first start on a cold Intel simulator takes minutes
+i=0; until grep -q GLASSTEST app.txt || [ $i -ge 420 ]; do sleep 1; i=$((i + 1)); done
 xcrun simctl io "$DEV" screenshot glass-login.png; sleep 14; xcrun simctl io "$DEV" screenshot glass-home.png
 LINE=$(grep -m1 GLASSTEST app.txt | tr -d '\r')
 case "$LINE" in
   *"supports=true os=ios login=-apple-system-glass-material tabbar=-apple-system-glass-material"*) echo "::notice title=glass OK::$LINE" ;;
-  *) echo "::error title=glass::${LINE:-no answer from the app: $(tail -c 1500 app.txt | tr '\n' ' ')}"; exit 1 ;;
+  *) echo "::error title=glass::${LINE:-no answer from the app after ${i}s, running: $(xcrun simctl spawn "$DEV" launchctl list | grep -c "$APP_ID"), output: $(tail -c 1500 app.txt | tr '\n' ' ')}"; exit 1 ;;
 esac
