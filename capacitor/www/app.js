@@ -19,22 +19,24 @@ function go(name) {
 }
 
 const onEnter = {
-  splash() { flow.in = false; $$('.splash-mark, .splash-bank', screens.splash).forEach(e => e.replaceWith(e.cloneNode(true))); /* replay the intro each time */ clearTimeout(splashTimer); splashTimer = setTimeout(() => current === screens.splash && (localStorage.getItem('sw-seen') ? signinReturning() : go('onboarding')), 3700); },
+  splash() { flow.in = false; $$('.splash-mark, .splash-bank', screens.splash).forEach(e => e.replaceWith(e.cloneNode(true))); /* replay the intro each time */ clearTimeout(splashTimer);
+    const seen = localStorage.getItem('sw-seen'), k = seen ? 2.4 : 1; if (seen) screens.splash.getAnimations({ subtree: true }).forEach(a => { a.playbackRate = k; }); // whole only the first time (user 23-12)
+    splashTimer = setTimeout(() => { if (current !== screens.splash) return; if (!seen) return go('onboarding'); signinReturning(); if (quick.on('bio') && !bioStale()) setTimeout(() => $('#sheetWrap').hidden && !flow.in && faceId(), 450); }, 3700 / k); },
   onboarding() { setSlide(0); },
   signin() { flow.in = false; localStorage.setItem('sw-seen', '1'); /* onboarding only on the first open */ flow.guest = false; loginPin.value = ''; if (loginPin.type === 'text') $('#loginEye').click(); pinErr(''); if (!phone.value && flow.mode === 'login') { phone.value = localStorage.getItem('sw-phone') || ''; phone.dispatchEvent(new Event('input')); } if (flow.mode === 'signup') setTimeout(() => phone.focus(), 350); tries.paint(); },
-  otp() { otp.reset(); },
-  pin() { pin.reset(); },
+  otp() { otp.reset(); $('#otpChange').hidden = !['login', 'signup'].includes(flow.mode); },
+  pin() { pin.reset(); $('#pinBack').hidden = !['change', 'reset'].includes(flow.mode); },
   unlock() { flow.in = false; unlock.reset(); $('.kp-bio', screens.unlock).style.visibility = quick.on('bio') ? '' : 'hidden'; },
-  register() { reg.show(1); },
+  register() { resumeReg(); },
   forgot() { $$('#forgotForm .f').forEach(f => f.classList.remove('err')); },
   bio() { $('#bioArt').classList.remove('done'); },
-  home() { flow.guest = false; if (!flow.in) stack.cover(true); /* every login starts with the balance hidden */ flow.in = true; localStorage.setItem('sw-user', DEMO_WALLET); /* remember this wallet on the device (sample number) */ stack.layout(false); if (flow.notice) { flow.notice = false; setTimeout(securityNotice, 450); } }
+  home() { flow.guest = false; if (!flow.in) { stack.cover(true); loadList(); } /* every login starts with the balance hidden */ flow.in = true; localStorage.setItem('sw-user', DEMO_WALLET); /* remember this wallet on the device (sample number) */ stack.layout(false); if (flow.notice) { flow.notice = false; setTimeout(securityNotice, 450); } }
 };
 
 // review controls
 $('#jump').innerHTML = $$('.screen').map(s => `<option value="${s.dataset.screen}">${s.dataset.name}</option>`).join('');
 $('#jump').addEventListener('change', e => go(e.target.value));
-$('#restart').addEventListener('click', () => { quick.clear(); localStorage.removeItem('sw-seen'); localStorage.removeItem('sw-tour'); phone.value = ''; go('splash'); }); // review bar: start again as a new customer
+$('#restart').addEventListener('click', () => { Object.keys(localStorage).filter(k => k.startsWith('sw-') && !['sw-lang', 'sw-theme', 'sw-os', 'sw-dev'].includes(k)).forEach(k => localStorage.removeItem(k)); location.reload(); }); // review bar: start again as a new customer
 $('#reopen').addEventListener('click', () => { if (!$('#sheetWrap').hidden) closeSheet(); go('splash'); }); // review bar: close and open the app again, same customer
 // appearance: light, dark, or the phone's own setting (followed live)
 const osDark = matchMedia('(prefers-color-scheme: dark)'), themeMode = () => localStorage.getItem('sw-theme') || 'light';
@@ -88,11 +90,11 @@ const tries = {
   get n() { return +localStorage.getItem('sw-tries') || 0; },
   get wait() { return Math.min(60, Math.max(0, Math.ceil(((+localStorage.getItem('sw-tries-until') || 0) - Date.now()) / 1000))); }, // never over a minute, even if the phone's clock is moved
   get stop() { if (this.n >= this.MAX) this.locked(); return this.n >= this.MAX || this.wait > 0; },
-  clear() { localStorage.removeItem('sw-tries'); localStorage.removeItem('sw-tries-until'); this.paint(); },
+  clear() { localStorage.removeItem('sw-tries'); localStorage.removeItem('sw-tries-until'); localStorage.removeItem('sw-bio-pin'); if (demo.bio === 'new') { demo.bio = 'ok'; $('#demoBio').value = 'ok'; } this.paint(); },
   check(v) {
     if (v === DEMO_PIN) { this.clear(); return true; }
     const n = this.n + 1; localStorage.setItem('sw-tries', n); localStorage.setItem('sw-tries-until', Date.now() + (this.WAIT[n] || 0) * 1000);
-    n >= this.MAX ? this.locked() : this.paint(); return false;
+    buzz(false); n >= this.MAX ? this.locked() : this.paint(); return false;
   },
   paint(tick) { // the same message on every PIN page, and a countdown while waiting
     clearTimeout(this.timer); const n = this.n, w = this.wait, last = n === this.MAX - 1, t = `${Math.floor(w / 60)}:${String(w % 60).padStart(2, '0')}`;
@@ -106,7 +108,7 @@ const tries = {
     if (w) this.timer = setTimeout(() => this.paint(true), 1000);
   },
   locked() {
-    if (lock.on) lock.open(); flow.after = null; if (flow.in) signinReturning();
+    if (lock.on) lock.open(); const inside = flow.in; dropSession(); if (inside) signinReturning();
     sheet(`<div class="sheet-ic">${icon('lock')}</div><h2 id="sheetTitle">أوقفنا الدخول لحماية محفظتك</h2><p>أدخلت رمزاً سرياً غير صحيح 6 مرات. أعد تعيين رمزك، أو اتصل بالدعم.</p>
       <button class="btn primary" type="button" data-sheet="forgot">إعادة تعيين الرمز</button><a class="btn secondary" href="tel:6666">${icon('phone')}اتصل بالدعم</a>`);
   }
@@ -116,11 +118,22 @@ const icon = n => `<svg class="i"><use href="assets/icons.svg#${n}"/></svg>`;
 
 // quick login is opt-in (user 23-12): 'bio' and 'pin' are only on after the customer agrees in the popup or in the profile
 const quick = { on: k => localStorage.getItem('sw-q-' + k) === '1',
-  set(k, v) { localStorage.setItem('sw-q-' + k, v ? '1' : '0'); $(k === 'bio' ? '#setBio' : '#setPin').checked = v; },
-  clear() { flow.quick = null; ['sw-q-bio', 'sw-q-pin', 'sw-asked', 'sw-user', 'sw-phone'].forEach(k => localStorage.removeItem(k)); $('#setBio').checked = $('#setPin').checked = false; } };
-$('#setBio').checked = quick.on('bio'); $('#setPin').checked = quick.on('pin');
-$('#setBio').addEventListener('change', e => quick.set('bio', e.target.checked));
-$('#setPin').addEventListener('change', e => quick.set('pin', e.target.checked));
+  set(k, v) { localStorage.setItem('sw-q-' + k, v ? '1' : '0'); this.draw(); }, // bio: to sign in. pay: to confirm operations. pin: the PIN page at sign-in
+  bio(v) { this.set('bio', v); this.set('pay', v); },
+  draw() { const l = this.on('bio'), p = this.on('pay'); $('#setBio').checked = l || p; $('#bioLogin').checked = l; $('#bioConfirm').checked = p; $$('.bio-sub').forEach(r => { r.hidden = !(l || p); }); $('#setPin').checked = this.on('pin'); },
+  clear() { flow.quick = null; ['sw-q-bio', 'sw-q-pay', 'sw-bio-pin', 'sw-q-pin', 'sw-asked', 'sw-user', 'sw-phone'].forEach(k => localStorage.removeItem(k)); this.draw(); } };
+quick.draw();
+const demo = { pay: 'ok', bio: 'ok', srv: 'ok' }; // review bar: what the bank or the phone answers next
+const bioStale = () => demo.bio === 'new' || localStorage.getItem('sw-bio-pin') === '1'; // a fingerprint was added to the phone, or the PIN was reset: the PIN once before biometrics work again
+// the current PIN, asked before a setting changes. Leaves the page as it was if cancelled
+const pinGate = (title, then, back = 'profile') => { flow.verify = { title, then, back }; go('confirm'); };
+const easyPin = p => /^(\d)\1+$/.test(p) || /^(\d\d)\1$/.test(p) || '01234567890'.includes(p) || '09876543210'.includes(p);
+// a switch turns on only after a successful check; cancelling or failing leaves it off (user 23-12)
+const onlyAfter = (sel, check, off) => $(sel).addEventListener('change', e => { if (!e.target.checked) return off?.(); e.target.checked = false; check(); });
+const bioOff = () => { quick.draw(); pinGate(BIO.stop, () => { quick.bio(false); go('profile'); toast(BIO.stopped); }); };
+onlyAfter('#setBio', () => { quick.draw(); demo.bio === 'none' ? bioAsk() : pinGate(BIO.on, () => { go('profile'); setTimeout(() => bioAsk(() => { quick.bio(true); toast(BIO.done); }), 380); }); }, bioOff);
+onlyAfter('#setPin', () => pinGate('تفعيل الدخول بالرمز السري', () => { quick.set('pin', true); go('profile'); toast('تم تفعيل الدخول بالرمز السري.'); }), () => quick.set('pin', false));
+for (const [sel, k, other] of [['#bioLogin', 'bio', 'pay'], ['#bioConfirm', 'pay', 'bio']]) $(sel).addEventListener('change', e => { if (!e.target.checked && !quick.on(other)) return bioOff(); quick.set(k, e.target.checked); }); // the last use off = biometrics off
 // asked once, right after the number and PIN are correct and before home (user 23-12); the choice is saved only when the wallet opens
 function askQuick(then) {
   if (localStorage.getItem('sw-asked') || flow.quick) return then();
@@ -176,7 +189,7 @@ $('#loginForm').addEventListener('submit', e => { e.preventDefault();
   if (!okPhone) phoneErr(digits() ? 'أدخل 8 أرقام تبدأ بـ 77.' : 'أدخل رقم هاتفك.');
   if (!okPin) pinErr('أدخل رمزك السري المكوّن من 4 أرقام.');
   if (!okPhone || !okPin) return (okPhone ? loginPin : phone).focus();
-  busy(btn, 600, () => {
+  loader.run(() => {
   const d = digits(), known = d === DEMO_WALLET;
   $('#otpPhone').textContent = masked(d);
   if (flow.mode === 'login' && !known) return sheet(`
@@ -202,7 +215,7 @@ $('#loginForm').addEventListener('submit', e => { e.preventDefault();
 function enterWallet() {
   const q = flow.quick; flow.quick = null; const first = !localStorage.getItem('sw-tour'); flow.notice = !q && !first; // the security notice waits for the next login when the popup was just shown
   localStorage.setItem('sw-asked', '1');
-  if (q && (q.bio || q.pin)) { quick.set('bio', q.bio); quick.set('pin', q.pin); toast('تم تفعيل الدخول السريع.'); }
+  if (q && (q.bio || q.pin)) { quick.bio(q.bio); quick.set('pin', q.pin); toast('تم تفعيل الدخول السريع.'); }
   go('home'); if (first) setTimeout(() => tour.start(), 700); // let the page settle first
 }
 /* tour of the home page, once per device, after the first login or sign-up (user 23-12) */
@@ -213,6 +226,8 @@ var tour = {
     ['#quick', 'الوصول السريع', 'أضف هنا ثلاث خدمات تستخدمها كثيراً، وافتحها بضغطة واحدة.'],
     ['.tabbar .scan', 'سبأ باي', 'ادفع للتجار بمسح رمز QR أو بكتابة رمز الكاشير.'],
     ['.tabbar [data-go="services"]', 'كل الخدمات', 'التحويل والسحب النقدي وتغذية المحفظة، وكل خدمات سبأ في مكان واحد.'],
+    ['.tabbar [data-go="places"]', 'الفروع والصرافات', 'اعرف أقرب فرع أو صراف آلي لك على الخريطة.'],
+    ['.tabbar [data-go="stats"]', 'الإحصائيات والتقارير', 'شاهد أين تصرف أموالك خلال الشهر وآخر 6 أشهر.'],
     ['.home-top .head-end', 'الإشعارات والمساعدة', 'تابع إشعارات حسابك من الجرس، وراسلنا من زر المحادثة عند الحاجة.']],
   start() {
     if (current !== screens.home || !$('#sheetWrap').hidden) return;
@@ -239,17 +254,30 @@ $('#tour').addEventListener('keydown', e => { if (e.key === 'Escape') tour.end()
 addEventListener('resize', () => { if (!$('#tour').hidden) tour.draw(); });
 
 // bottom sheet
-function sheet(html) { $('#sheet').innerHTML = html; $('#sheetWrap').hidden = false; setTimeout(() => $('#sheet .btn')?.focus(), 50); }
-function closeSheet() { $('#sheetWrap').hidden = true; if (flow.done) { flow.done = false; go('home'); } // the receipt always closes onto home, never onto the filled form
+function sheet(html) { $('.sheet-out')?.remove(); $('#sheet').style.cssText = ''; $('#sheet').innerHTML = html; $('#sheet').scrollTop = 0; $('#sheetWrap').hidden = false; setTimeout(() => $('#sheet .btn')?.focus({ preventScroll: true }), 50); }
+// the closed sheet is a picture of itself sliding down: the real one is shut at once, so nothing on it can be pressed any more (user 23-12)
+function slideOut(w) {
+  if (w.hidden) return; $('.sheet-out')?.remove();
+  const g = w.cloneNode(true), from = $$('*', w), to = $$('*', g);
+  g.classList.add('sheet-out'); g.inert = true; g.setAttribute('aria-hidden', 'true'); w.after(g);
+  from.forEach((e, i) => { if (e.scrollTop) to[i].scrollTop = e.scrollTop; if (e.matches('input:not([type=file]), select, textarea')) { to[i].value = e.value; to[i].checked = e.checked; } });
+  [g, ...$$('[id]', g)].forEach(e => e.removeAttribute('id')); setTimeout(() => { g.remove(); device.dispatchEvent(new Event('sheetgone')); }, 300);
+}
+// out of the wallet by any door (log out, forgot PIN, too many tries): nothing left open may lead back in
+function dropSession() { clearTimeout(bioTimer); flow.in = flow.done = flow.sending = false; flow.after = flow.verify = confirmPad.verify = form.sum = null; slideOut($('#sheetWrap')); $('#sheetWrap').hidden = true; $('#sheet').innerHTML = ''; }
+function closeSheet() { if (flow.sending) return; /* the money is on its way: nothing closes this */ slideOut($('#sheetWrap')); $('#sheetWrap').hidden = true; if (flow.done) { flow.done = false; go('home'); setTimeout(askNotif, 700); } // the receipt always closes onto home, never onto the filled form
   clearTimeout(bioTimer); const f = flow.after; flow.after = null; if (f) setTimeout(f, 200); }
 $('#sheetWrap').addEventListener('click', e => {
   if (e.target.id === 'sheetWrap') return closeSheet();
   const a = e.target.closest('[data-sheet]')?.dataset.sheet; if (!a) return;
+  if (a === 'quick') { // the PIN was typed a moment ago; biometrics must be proved first. Cancelled: only the PIN turns on
+    const bio = $('#qBio').checked; flow.quick = { bio: false, pin: $('#qPin').checked };
+    return bio ? bioAsk(() => { flow.quick.bio = true; }) : closeSheet();
+  }
   closeSheet();
   if (a === 'forgot') go('forgot');
   if (a === 'signup') { setMode('signup'); go('otp'); }
   if (a === 'login') { const n = phone.value; setMode('login'); phone.value = n; loginPin.focus(); }
-  if (a === 'quick') flow.quick = { bio: $('#qBio').checked, pin: $('#qPin').checked };
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet(); });
 function securityNotice() { sheet(`
@@ -271,16 +299,21 @@ $$('.keypad').forEach(k => {
   k.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pads[k.dataset.target].key(b.dataset.k); });
 });
 document.addEventListener('keydown', e => {
-  const f = pads[current?.dataset.screen]; if (!f || !$('#sheetWrap').hidden) return;
+  const f = pads[current?.dataset.screen]; if (!f || !$('#sheetWrap').hidden || e.target.matches('input')) return;
   if (/^\d$/.test(e.key)) f.key(e.key); else if (e.key === 'Backspace') f.key('del');
 });
 
 const otp = {
   v: '', timer: null,
-  reset() { this.v = ''; this.draw(); $('#otpBoxes').classList.remove('ok'); this.count(45); },
-  key(k) { if (this.v.length === 6 && k !== 'del') return; this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
-    if (this.v.length === 6) { $('#otpBoxes').classList.add('ok'); if (flow.mode === 'reset') localStorage.setItem('sw-user', DEMO_WALLET); /* just proved: no second code at login */ setTimeout(() => flow.mode === 'login' ? enterWallet() : go({ signup: 'register', reset: 'pin', change: 'pin' }[flow.mode]), 550); } },
-  draw() { $$('#otpBoxes span').forEach((s, i) => { s.textContent = this.v[i] || ''; s.classList.toggle('filled', i < this.v.length); s.classList.toggle('cur', i === this.v.length); }); },
+  reset() { this.v = ''; this.draw(); $('#otpBoxes').classList.remove('ok'); this.err(''); this.count(45); },
+  err(t) { $('#otpErr span').textContent = t; $('#otpErr').hidden = !t; },
+  key(k) { if (this.v.length === 6 && k !== 'del') return; this.set(k === 'del' ? this.v.slice(0, -1) : this.v + k); },
+  set(v) { // typed, pasted or filled in by the phone
+    if (this.busy) return this.draw(); this.v = v.replace(/\D/g, '').slice(0, 6); if (this.v) this.err(''); this.draw();
+    const bad = { '000000': 'الرمز غير صحيح. راجع الرسالة وحاول مرة أخرى.', 111111: 'انتهت صلاحية الرمز. اطلب رمزاً جديداً.' }[this.v]; // two sample codes; the real ones come from the server
+    if (bad) { this.busy = true; buzz(false); this.err(bad); $('#otpBoxes').classList.add('shake'); return setTimeout(() => { this.busy = false; $('#otpBoxes').classList.remove('shake'); this.v = ''; this.draw(); }, 450); }
+    if (this.v.length === 6) { document.activeElement?.blur(); $('#otpBoxes').classList.add('ok'); if (flow.mode === 'reset') localStorage.setItem('sw-user', DEMO_WALLET); /* just proved: no second code at login */ clearTimeout(this.next); this.next = setTimeout(() => current !== screens.otp ? 0 : flow.mode === 'login' ? loader.run(newDevice) : flow.mode === 'unfreeze' ? unfrozen() : go({ signup: 'register', reset: 'pin', change: 'pin' }[flow.mode]), 550); } },
+  draw() { $('#otpIn').value = this.v; $$('#otpBoxes span').forEach((s, i) => { s.textContent = this.v[i] || ''; s.classList.toggle('filled', i < this.v.length); s.classList.toggle('cur', i === this.v.length); }); },
   count(n) { clearInterval(this.timer); const el = $('#otpTimer');
     const tick = () => { el.innerHTML = n > 0 ? `إعادة الإرسال بعد 0:${String(n).padStart(2, '0')}` : '<button class="link" type="button" id="resend">إعادة إرسال الرمز</button>'; n--; if (n < -1) clearInterval(this.timer); };
     tick(); this.timer = setInterval(tick, 1000); }
@@ -288,23 +321,25 @@ const otp = {
 document.addEventListener('click', e => { if (e.target.id === 'resend') { otp.count(45); toast('أرسلنا رمزاً جديداً.'); } });
 
 const pin = {
-  v: '', first: null,
-  reset() { this.v = ''; this.first = null; this.title(); this.draw(); },
+  v: '', first: null, miss: 0,
+  reset() { this.v = ''; this.first = null; this.miss = 0; $('#pinErr').hidden = true; this.title(); this.draw(); },
   title() { const r = flow.mode === 'reset'; $('#pinTitle').textContent = this.first ? (r ? 'أكّد رمزك السري الجديد' : 'أكّد رمزك السري') : (r ? 'أنشئ رمزاً سرياً جديداً' : 'أنشئ رمزك السري');
     $('#pinSub').textContent = this.first ? 'أدخل الأرقام الأربعة نفسها مرة أخرى.' : '4 أرقام تستخدمها لفتح التطبيق وتأكيد عملياتك.'; },
   key(k) { if (this.v.length === 4 && k !== 'del') return; $('#pinErr').hidden = true;
     this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
     if (this.v.length < 4) return;
     setTimeout(() => {
-      if (!this.first) { this.first = this.v; this.v = ''; this.title(); this.draw(); }
-      else if (this.first === this.v) { DEMO_PIN = this.v; localStorage.setItem('sw-pin', this.v); tries.clear(); if (flow.mode === 'reset') { signinReturning(); toast('تم تغيير رمزك السري. أدخل الرمز الجديد.'); } else if (flow.mode === 'change') { setMode('login'); go('profile'); toast('تم تغيير رمزك السري.'); } else askQuick(enterWallet); }
-      else { $('#pinDots').classList.add('shake'); $('#pinErr').hidden = false;
-        setTimeout(() => { $('#pinDots').classList.remove('shake'); this.first = null; this.v = ''; this.title(); this.draw(); }, 450); }
+      const no = !this.first && (easyPin(this.v) ? 'اختر رمزاً أصعب. الأرقام المتكررة أو المتتالية سهلة التخمين.' : ['reset', 'change'].includes(flow.mode) && this.v === DEMO_PIN ? 'هذا رمزك الحالي. اختر رمزاً مختلفاً.' : '');
+      if (no) this.shake(no);
+      else if (!this.first) { this.first = this.v; this.v = ''; this.title(); this.draw(); }
+      else if (this.first === this.v) { DEMO_PIN = this.v; localStorage.setItem('sw-pin', this.v); tries.clear(); if (flow.mode === 'reset') { localStorage.setItem('sw-bio-pin', '1'); /* the new PIN once, then biometrics again */ signinReturning(); toast('تم تغيير رمزك السري. أدخل الرمز الجديد.'); } else if (flow.mode === 'change') { setMode('login'); go('profile'); toast('تم تغيير رمزك السري.'); notify('sec', ['lock', 'تغيّر رمزك السري', 'لم تكن أنت؟ أوقف المحفظة.'], null, true); } else askQuick(enterWallet); }
+      else { if (++this.miss >= 2) { this.first = null; this.miss = 0; } this.shake(this.first ? 'الرمزان غير متطابقين. أعد التأكيد.' : 'الرمزان غير متطابقين. ابدأ من جديد.'); } // the confirmation again, from the start after two misses
     }, 180); },
+  shake(t) { buzz(false); $('#pinErr').textContent = t; $('#pinErr').hidden = false; $('#pinDots').classList.add('shake'); setTimeout(() => { $('#pinDots').classList.remove('shake'); this.v = ''; this.title(); this.draw(); }, 450); },
   draw() { $$('#pinDots span').forEach((s, i) => s.classList.toggle('filled', i < this.v.length)); }
 };
 
-$('#bioYes').addEventListener('click', () => { flow.notice = true; $('#bioArt').classList.add('done'); toast('تم تفعيل البصمة.'); setTimeout(() => go('home'), 900); });
+$('#bioYes').addEventListener('click', () => bioAsk(() => { quick.bio(true); flow.notice = true; $('#bioArt').classList.add('done'); toast(BIO.done); setTimeout(() => loader.run(() => go('home')), 900); }));
 
 // unlock (returning user): PIN or Face ID
 const unlock = {
@@ -317,7 +352,7 @@ const unlock = {
     this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
     if (this.v.length < 4) return;
     setTimeout(() => {
-      if (tries.check(this.v)) { flow.notice = true; go('home'); return; }
+      if (tries.check(this.v)) { flow.notice = true; loader.run(() => go('home')); return; }
       $('#unlockDots').classList.add('shake'); $('#unlockErr').hidden = false;
       setTimeout(() => { $('#unlockDots').classList.remove('shake'); this.v = ''; this.draw(); }, 450);
     }, 180);
@@ -326,13 +361,17 @@ const unlock = {
 };
 function faceId() {
   if (tries.n >= tries.MAX) return tries.locked(); // biometrics do not open a locked wallet
-  sheet(`<div class="bio-art" id="sheetBio" aria-hidden="true">${$('#bioArt').innerHTML}</div><h2 id="sheetTitle">${BIO.name}</h2><p>${BIO.signin}</p>`);
-  setTimeout(() => { $('#sheetBio')?.classList.add('done'); }, 1100);
-  setTimeout(() => { if ($('#sheetBio')) { closeSheet(); flow.notice = true; go('home'); } }, 1600);
+  const usePin = t => { sheet(`${sheetHead(BIO.icon, t, 'أدخل رمزك السري هذه المرة.')}<button class="btn primary" type="button" data-sheet="close">إدخال الرمز</button>`); if (current === screens.signin) flow.after = () => loginPin.focus(); };
+  if (bioStale()) return usePin(BIO.changed);
+  sheet(`<div class="bio-art" id="sheetBio" aria-hidden="true">${$('#bioArt').innerHTML}</div><h2 id="sheetTitle">${BIO.name}</h2><p>${BIO.signin}</p>${shut('استخدم الرمز السري')}`);
+  clearTimeout(bioTimer); bioTimer = setTimeout(() => { // closing the sheet stops it: a cancelled prompt never opens the wallet
+    if (demo.bio === 'fail') { buzz(false); return usePin(BIO.failed); }
+    $('#sheetBio').classList.add('done'); bioTimer = setTimeout(() => { closeSheet(); flow.notice = true; loader.run(() => go('home')); }, 500); }, 1100);
 }
 $('#notYou').addEventListener('click', () => { const trusted = localStorage.getItem('sw-user'); quick.clear(); if (trusted) localStorage.setItem('sw-user', trusted); /* the phone stays trusted for that wallet; another wallet gets a code */ setMode('login'); go('signin'); });
+$('#pinBack').addEventListener('click', () => { const back = flow.mode === 'change' ? 'profile' : 'signin'; setMode('login'); go(back); });
 $('#toForgot').addEventListener('click', () => go('forgot'));
-$('#otpBack').addEventListener('click', () => { if (flow.mode === 'change') { setMode('login'); return go('profile'); } go(flow.mode === 'reset' ? 'forgot' : 'signin'); });
+$('#otpBack').addEventListener('click', () => { if (flow.mode === 'unfreeze') { setMode('login'); return go(flow.from || 'home'); } if (flow.mode === 'change') { setMode('login'); return go('profile'); } go(flow.mode === 'reset' ? 'forgot' : 'signin'); });
 const pads = { otp, pin, unlock };
 
 // form helpers: each .f shows its own bold error under the field
@@ -354,7 +393,7 @@ $$('.f input[type=checkbox]').forEach(el => el.addEventListener('change', () => 
 $('#forgotNext').addEventListener('click', e => {
   const s = $('#forgotForm');
   if (!check(s, { idnum: () => $('#fId').value.trim().length >= 4, dob: () => $('#fDob').value && $('#fDob').value < today })) return;
-  busy(e.currentTarget, 600, () => { flow.mode = 'reset'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); });
+  busy(e.currentTarget, 600, () => { if ($('#fId').value.trim() === '0000') return noMatch(); flow.mode = 'reset'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); });
 });
 
 // open a wallet: 3 steps
@@ -364,8 +403,8 @@ const reg = {
     this.step = n;
     $$('.reg-step').forEach(s => s.hidden = +s.dataset.step !== n);
     $$('.steps span').forEach((s, i) => s.classList.toggle('on', i < n));
-    $('#stepOf').textContent = `${n}/3`;
-    $('#regNext').textContent = n === 3 ? 'إنشاء محفظتي' : 'متابعة';
+    $('#stepOf').textContent = `${Math.min(n, 3)}/3`; if (n === 4) drawReview();
+    $('#regNext').textContent = n === 4 ? 'إنشاء محفظتي' : n === 3 ? 'مراجعة البيانات' : 'متابعة';
     $('#regBody').scrollTop = 0;
   },
   rules: {
@@ -376,9 +415,9 @@ const reg = {
 };
 $('#regNext').addEventListener('click', e => {
   const s = $(`.reg-step[data-step="${reg.step}"]`);
-  if (!check(s, reg.rules[reg.step](s))) return;
-  if (reg.step < 3) return reg.show(reg.step + 1);
-  busy(e.currentTarget, 800, () => go('pin'));
+  if (reg.step < 4) return check(s, reg.rules[reg.step](s)) && reg.show(reg.step + 1);
+  if (net.off) return noInternet();
+  busy(e.currentTarget, 800, () => { localStorage.removeItem('sw-reg'); go('pin'); });
 });
 $('#regBack').addEventListener('click', () => reg.step > 1 ? reg.show(reg.step - 1) : go('signin'));
 $$('.seg').forEach(g => g.addEventListener('click', e => {
@@ -479,7 +518,7 @@ go('splash');
   place(); arm();
   window.__ads = { show, current: () => cur };
 })();
-$('#bioNo').addEventListener('click', () => { flow.notice = true; go('home'); });
+$('#bioNo').addEventListener('click', () => { flow.notice = true; loader.run(() => go('home')); });
 
 /* ===== Services: same menus as the developer build (Screenshots/, 21-12-2026). Sample data only. ===== */
 // the menus follow the current wallet app (recording of 23-12). usd = paid from the dollar account; dial = the beneficiary's country code
@@ -506,7 +545,8 @@ const SVC = [
     { id: 'et', t: 'إثيوبيا', i: 'international', form: 'ethiopia', usd: true },
     { id: 'ae', t: 'الإمارات', i: 'international', kids: remit({ reports: true }) },
     { id: 'world', t: 'العالم', i: 'international', kids: remit({ t: 'حوالة SHIFT', usd: true, dial: '', reports: true }) },
-    { id: 'mine', t: 'حساباتي', i: 'between-accounts', form: 'between' }] },
+    { id: 'mine', t: 'حساباتي', i: 'between-accounts', form: 'between' },
+    { id: 'request', t: 'طلب مال', i: 'receive-money', form: 'request' }] },
   { id: 'pay', t: 'سبأ باي', i: 'sabapay', form: 'pay' },
   // due: sample amount; the real app asks the biller for it once the number is typed
   { id: 'bills', t: 'سداد الفواتير', i: 'bills', kids: [
@@ -675,8 +715,8 @@ screens.brand.addEventListener('click', e => {
 });
 $('#brNext').addEventListener('click', () => {
   const b = STORE.find(x => x.id === shop.id), p = b.items[shop.land][shop.pick], cur = shop.cur, amt = cur === 'USD' ? p[1] : p[2], acc = cur === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي', name = shop.land ? `${b.n} · ${tr(ST_LAND[shop.land])}` : b.n;
-  if (net.off) return noInternet();
-  if (amt > BAL[cur]) return failSheet('الرصيد غير كافٍ', 'رصيد الحساب لا يغطي مبلغ العملية.', [['الحساب', `${acc} · <bdi dir="ltr">77 •• •• 12</bdi>`], ['الرصيد المتاح', `<bdi dir="ltr">${fmt(BAL[cur])} ${cur}</bdi>`], ['مبلغ العملية', `<bdi dir="ltr">${fmt(amt)} ${cur}</bdi>`]]);
+  if (frozen()) return frozenTell(); if (net.off) return noInternet();
+  if (amt > free(cur)) return failSheet('الرصيد غير كافٍ', 'لم يُخصم أي مبلغ. اختر بطاقة أقل، أو غذّ محفظتك أولاً.', [['الحساب', `${acc} · <bdi dir="ltr">77 •• •• 12</bdi>`], ['الرصيد المتاح', `<bdi dir="ltr">${fmt(free(cur))} ${cur}</bdi>`], ['مبلغ العملية', `<bdi dir="ltr">${fmt(amt)} ${cur}</bdi>`]]);
   form.sum = { form: 'store', fields: [], pick: [shop.id, shop.land, shop.pick], amt, cur, amount: `${fmt(amt)} ${cur}`, brand: name, product: p[0], name: '', fromAcct: `${acc} · 77 •• •• 12` };
   sheet(`<img class="br-logo" src="assets/store/${b.id}.webp" alt="" width="64" height="64"><h2 id="sheetTitle">تأكيد الشراء</h2>
     <div class="big-amt"><b dir="ltr">${fmt(amt)}</b><span>${cur === 'USD' ? 'دولار أمريكي' : 'فرنك جيبوتي'}</span></div>
@@ -732,6 +772,7 @@ const FORMS = {
   'agents-ye': () => F.select('city', 'المدينة', 'map-pin', ['صنعاء', 'عدن', 'تعز', 'الحديدة', 'إب', 'المكلا', 'ذمار', 'مأرب']) + F.text('street', 'الوكيل أو الشارع (اختياري)', 'agent').replace(' data-req', ''),
   'dmoney-out': () => F.from() + F.amount() + F.text('to', 'رقم D-MONEY', 'phone', 'أدخل رقم D-MONEY.', '', phoneMode) + purpose() + F.memo(),
   'dmoney-in': () => F.from('إلى حساب', 'wallet-in', '<span>إلى حساب</span>') + F.amount() + F.text('to', 'رقم D-MONEY', 'phone', 'أدخل رقم D-MONEY.', '', phoneMode),
+  request: () => F.from('إلى حساب', 'wallet-in', '<span>إلى حساب</span>') + F.amount() + F.text('to', 'رقم محفظة الدافع', 'phone', 'أدخل رقم المحفظة.', sq('contacts', 'جهات الاتصال') + sq('heart', 'المفضلة'), phoneMode),
   remit: n => F.from(undefined, undefined, '', n.usd) + F.amount() + F.text('name', 'اسم المستفيد', 'user', 'أدخل اسم المستفيد.') + F.text('to', 'هاتف المستفيد', 'phone', 'أدخل رقم هاتف المستفيد.', (n.dial ? `<span class="unit dial" dir="ltr">${n.dial}</span>` : '') + sq('contacts', 'جهات الاتصال'), phoneMode) + purpose() + F.memo(),
   'code-remit': () => F.text('to', 'رقم الحوالة', 'remittance-search', 'أدخل رقم الحوالة.', '', 'dir="ltr"'),
   'cash-bank': () => F.from() + F.amount() + F.text('to', 'رقم الصندوق', 'branch', 'أدخل رقم الصندوق.', sq('scan', 'مسح رمز QR'), 'dir="ltr"'),
@@ -740,13 +781,15 @@ const FORMS = {
   'code-voucher': () => F.text('to', 'رقم القسيمة', 'voucher-search', 'أدخل رقم القسيمة.', '', 'dir="ltr"')
 };
 const form = { trail: null };
+const INTO = ['dmoney-in', 'request'], LOOK = ['agents-ye', 'code-remit', 'code-voucher', 'request']; // money coming in; forms that still work when the wallet is stopped
 function openForm(trail) {
+  form.ask = null; if (frozen() && !LOOK.includes(trail.at(-1).form)) { frozenTell(); return false; }
   form.trail = trail; const n = trail.at(-1), parent = trail.at(-2);
   $('#formTitle').textContent = parent && parent.id !== 'transfer' && !['cash', 'topup', 'bills'].includes(parent.id) ? `${n.t} · ${parent.t}` : n.t;
   $('#formIcon').innerHTML = icon(n.i);
   $('#svcFields').innerHTML = FORMS[n.form](n);
   if ($('#fUnit')) $('#fUnit').textContent = $('#fFrom').value; fxCalc();
-  $('#formNext').textContent = n.form === 'agents-ye' ? 'بحث' : 'متابعة';
+  $('#formNext').textContent = n.form === 'agents-ye' ? 'بحث' : 'متابعة'; formOpened(n);
   go('svcform');
 }
 /* between my accounts: write either amount and the other follows. All amounts keep 2 decimals at most, francs none */
@@ -786,29 +829,47 @@ $('#formNext').addEventListener('click', () => {
     $('.f-err span', toF).textContent = 'هذا الحقل مطلوب.'; if (n.dial) to = `${n.dial} ${to.trim()}`;
   }
   if (net.off) return noInternet();
-  if (amt && $('#fFrom') && n.form !== 'dmoney-in' && amt > BAL[cur]) return failSheet('الرصيد غير كافٍ', 'رصيد الحساب لا يغطي مبلغ العملية.', [['الحساب', `${cur === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي'} · <bdi dir="ltr">77 •• •• 12</bdi>`], ['الرصيد المتاح', `<bdi dir="ltr">${fmt(BAL[cur])} ${cur}</bdi>`], ['مبلغ العملية', `<bdi dir="ltr">${fmt(amt)} ${cur}</bdi>`]]);
-  if (n.form === 'wallet' && to.replace(/\D/g, '') === '77000000') return failSheet('لا توجد محفظة بهذا الرقم', 'تأكد من الرقم وحاول مرة أخرى.', [['رقم المحفظة', `<bdi dir="ltr">${esc(to)}</bdi>`]]);
+  if (amt && $('#fFrom') && !INTO.includes(n.form) && amt > free(cur)) return failSheet('الرصيد غير كافٍ', 'لم يُخصم أي مبلغ. اختر مبلغاً أقل، أو غذّ محفظتك أولاً.', [['الحساب', `${cur === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي'} · <bdi dir="ltr">77 •• •• 12</bdi>`], ['الرصيد المتاح', `<bdi dir="ltr">${fmt(free(cur))} ${cur}</bdi>`], ['مبلغ العملية', `<bdi dir="ltr">${fmt(amt)} ${cur}</bdi>`]]);
+  if (n.form === 'wallet' && to.replace(/\D/g, '') === '77000000') return failSheet('لا توجد محفظة بهذا الرقم', 'لم يُخصم أي مبلغ. تأكد من الرقم وحاول مرة أخرى.', [['رقم المحفظة', `<bdi dir="ltr">${esc(to)}</bdi>`]]);
   const name = PERSON_FORMS.includes(n.form) ? (n.form === 'remit' ? raw($('#f_name').value.trim()) : nameOf(to)) : (n.form === 'pay' || n.form === 'merchant' ? 'سوبرماركت النخيل' : '');
   const info = (INFO[n.form] || []).map(([l, k]) => [l, $('#f_' + k).value.trim()]).filter(r => r[1]).map(([l, v]) => [l, raw(v)]);
-  form.sum = { info, card: n.form === 'airtime' ? newCard() : '', fields: $$('input, select', s).map(e => [e.id, e.value]), amt, phone: $('#f_to') ? to : '', get: $('#fGet') ? `${fmt(parseAmt($('#fGet').value))} ${cur === 'USD' ? 'DJF' : 'USD'}` : '', bank: $('#f_bankName')?.value || '', purpose: $('#f_purpose')?.value || '', memo: $('#f_memo')?.value.trim() || '', partner: form.trail.at(-2)?.t || '', service: $('#formTitle').textContent, form: n.form, amount: amt ? `${fmt(amt)} ${cur}` : '', cur, to, name, fromAcct: $('#fFrom') ? `${cur === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي'} · 77 •• •• 12` : '' };
+  form.sum = { title: n.t, info, card: n.form === 'airtime' ? newCard() : '', fields: $$('input, select', s).map(e => [e.id, e.value]), amt, phone: $('#f_to') ? to : '', get: $('#fGet') ? `${fmt(parseAmt($('#fGet').value))} ${cur === 'USD' ? 'DJF' : 'USD'}` : '', bank: $('#f_bankName')?.value || '', purpose: $('#f_purpose')?.value || '', memo: $('#f_memo')?.value.trim() || '', partner: form.trail.at(-2)?.t || '', service: $('#formTitle').textContent, form: n.form, amount: amt ? `${fmt(amt)} ${cur}` : '', cur, to, name, fromAcct: $('#fFrom') ? `${cur === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي'} · 77 •• •• 12` : '' };
+  if (n.form === 'request') return requestSheet();
+  const shop = n.form === 'pay' || n.form === 'merchant', fees = amt && form.sum.fromAcct && !INTO.includes(n.form), stranger = PERSON_FORMS.includes(n.form) && !INTO.includes(n.form) && !saved(to) && !HIST.some(h => h[5] && h.status !== 'failed' && h[5] === plain(to));
   sheet(`<h2 id="sheetTitle">بيانات العملية</h2>
+    ${name ? `<div class="who"><small>${shop ? 'التاجر' : n.form === 'dmoney-in' ? 'من' : 'اسم المستفيد'}</small><b>${name}</b><bdi dir="ltr">${esc(to)}</bdi></div>` : ''}
     ${amt ? `<div class="big-amt"><b dir="ltr">${fmt(amt)}</b><span>${cur === 'USD' ? 'دولار أمريكي' : 'فرنك جيبوتي'}</span></div>` : ''}
     <dl class="sum">
     <div><dt>الخدمة</dt><dd>${form.sum.service}</dd></div>
     ${form.sum.fromAcct ? `<div><dt>من حساب</dt><dd>${form.sum.fromAcct.replace('77 •• •• 12', '<bdi dir="ltr">77 •• •• 12</bdi>')}</dd></div>` : ''}
-    ${to ? `<div><dt>${n.form.startsWith('code') ? 'الرقم' : 'إلى'}</dt><dd dir="ltr">${esc(to)}</dd></div>` : ''}
+    ${to && !name ? `<div><dt>${n.form.startsWith('code') ? 'الرقم' : 'إلى'}</dt><dd dir="ltr">${esc(to)}</dd></div>` : ''}
     ${form.sum.get ? `<div><dt>المبلغ المستلم</dt><dd dir="ltr">${form.sum.get}</dd></div><div><dt>سعر الصرف</dt><dd dir="ltr">1 USD = ${cur === 'USD' ? FX.buy : FX.sell} DJF</dd></div>` : ''}
     ${info.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}
-    ${name ? `<div><dt>${n.form === 'pay' || n.form === 'merchant' ? 'التاجر' : 'اسم المستفيد'}</dt><dd>${name}</dd></div>` : ''}
     ${form.sum.purpose ? `<div><dt>الغرض من التحويل</dt><dd>${form.sum.purpose}</dd></div>` : ''}
-    ${form.sum.memo ? `<div><dt>ملاحظات</dt><dd>${raw(form.sum.memo)}</dd></div>` : ''}</dl>
+    ${form.sum.memo ? `<div><dt>ملاحظات</dt><dd>${raw(form.sum.memo)}</dd></div>` : ''}
+    ${fees ? `<div><dt>الرسوم</dt><dd class="muted">تُحدد من البنك</dd></div><div class="tot"><dt>المجموع</dt><dd><bdi dir="ltr">${fmt(amt)} ${cur}</bdi> <span>+ الرسوم</span></dd></div>` : ''}</dl>
+    ${stranger ? `<p class="note warn">${icon('warning')}<span>أول تحويل إلى هذا الرقم. هل طلب منك أحد هذا التحويل بالهاتف؟ تأكد منه أولاً.</span></p>` : ''}
     <p class="note">${icon('info')}<span>${INFO[n.form] ? 'تأكد من البيانات قبل الدفع؛ لا يمكن إلغاء العملية بعد تنفيذها.' : 'تأكد من البيانات قبل التنفيذ؛ لا يمكن إلغاء التحويل بعد تنفيذه.'}</span></p>
     <button class="btn primary" type="button" data-sheet="confirm">تنفيذ</button><button class="btn ghost" type="button" data-sheet="close">إلغاء</button>`);
 });
-$('#sheetWrap').addEventListener('click', e => { if (e.target.closest('[data-sheet="confirm"]')) $('#bioConfirm').checked ? bioConfirm() : go('confirm'); });
+$('#sheetWrap').addEventListener('click', e => { if (e.target.closest('[data-sheet="confirm"]')) quick.on('pay') && !bioStale() ? bioConfirm() : go('confirm'); });
 
 /* confirm the transaction with biometrics; the PIN is the fallback */
 var bioTimer = null;
+/* turning biometrics on: the phone's own prompt first, `then` runs only if it succeeds. closeSheet() stops the scan, so every way out counts as a cancel */
+function bioAsk(then) {
+  if (demo.bio === 'none') return sheet(`${sheetHead(BIO.icon, BIO.none, BIO.noneWhy)}${phoneSet}${shut()}`);
+  sheet(`<div class="bioc"><h2 id="sheetTitle">${BIO.on}</h2>
+    <button class="bio-art bioc-art" id="sheetBio" type="button" aria-label="${BIO.on}">${$('#bioArt').innerHTML}</button>
+    <p class="bioc-hint" id="bioHint" role="status">${BIO.scanning}</p>
+    <button class="btn ghost" type="button" data-sheet="close">إلغاء</button></div>`);
+  setTimeout(() => document.activeElement?.blur(), 60);
+  const scan = ms => { clearTimeout(bioTimer); bioTimer = setTimeout(() => { // shortcut: the real app waits for the OS prompt's result, not a timer
+    if (demo.bio === 'fail') { buzz(false); $('#bioHint').textContent = 'لم تنجح. اضغط على الأيقونة للمحاولة مرة أخرى.'; return; }
+    $('#sheetBio').classList.add('done'); $('#bioHint').textContent = 'تم التحقق'; bioTimer = setTimeout(() => { then(); closeSheet(); }, 650); }, ms); };
+  if (BIO === BIO_SET.ios) scan(1600); // Face ID needs only the person in front of it
+  $('#sheetBio').addEventListener('click', e => { if (!e.currentTarget.classList.contains('done')) scan(350); }); // Android: the tap stands in for the finger on the sensor
+}
 function bioConfirm() {
   const s = form.sum || {};
   sheet(`<div class="bioc">
@@ -819,13 +880,14 @@ function bioConfirm() {
     <button class="btn secondary" type="button" id="bioUsePin">${icon('lock')}استخدم الرمز السري</button>
     <button class="btn ghost" type="button" data-sheet="close">إلغاء</button></div>`);
   const done = () => {
-    clearTimeout(bioTimer); const a = $('#sheetBio'); if (!a || a.classList.contains('done')) return;
-    a.classList.add('done'); $('#bioHint').textContent = 'تم التحقق';
-    setTimeout(receipt, 650);
+    clearTimeout(bioTimer); const a = $('#sheetBio'); if (!a || $('#sheetWrap').hidden || a.classList.contains('done')) return;
+    if (demo.bio === 'fail') { buzz(false); $('#bioHint').textContent = 'لم تنجح. حاول مرة أخرى أو استخدم الرمز السري.'; if (BIO === BIO_SET.ios) a.classList.add('idle'); return; }
+    a.classList.add('done'); $('#bioHint').textContent = 'تم التحقق'; flow.sending = true;
+    setTimeout(submit, 650);
   };
   setTimeout(() => document.activeElement?.blur(), 60);  // no focus ring on open; keyboard users still tab in
   $('#sheetBio').addEventListener('click', e => {
-    const a = e.currentTarget;
+    const a = e.currentTarget; clearTimeout(bioTimer); // one scan at a time
     if (!a.classList.contains('idle')) { bioTimer = setTimeout(done, 350); return; }   // Android: the tap stands in for the finger on the sensor
     a.classList.remove('idle'); $('#bioHint').textContent = BIO.scanning;            // iPhone: tap starts Face ID, the scan runs at once
     bioTimer = setTimeout(done, 1200);                      // shortcut: the real app waits for the OS prompt's result, not a timer
@@ -841,10 +903,10 @@ const FACE_ART = `<svg viewBox="-140 -140 2212 2212" fill="none" stroke-linecap=
 const FINGER_ART = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><g stroke="currentColor"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></g><g style="stroke:var(--icon-accent, currentColor)"><path d="M2 16h.01"/></g></svg>`;  // Lucide fingerprint, no scan line (user 23-12)
 const BIO_SET = {
   ios: { icon: 'face-id', art: FACE_ART, name: 'بصمة الوجه', login: 'الدخول ببصمة الوجه', auto: 'إظهار بصمة الوجه تلقائياً', confirm: 'تأكيد العمليات ببصمة الوجه',
-    use: 'استخدم بصمة الوجه', on: 'تفعيل بصمة الوجه', why: 'استخدم بصمة الوجه بدلاً من الرمز السري.', off: 'بصمة الوجه غير مفعّلة بعد', confirmBtn: 'تأكيد ببصمة الوجه',
+    use: 'استخدم بصمة الوجه', on: 'تفعيل بصمة الوجه', why: 'استخدم بصمة الوجه بدلاً من الرمز السري.', off: 'بصمة الوجه غير مفعّلة بعد', done: 'تم تفعيل بصمة الوجه.', stop: 'إيقاف بصمة الوجه', stopped: 'توقفت بصمة الوجه.', none: 'لا توجد بصمة وجه في هاتفك', noneWhy: 'أضف وجهك من إعدادات الجوال، ثم فعّلها هنا.', changed: 'تغيّرت بصمة الوجه في هاتفك', failed: 'لم نتعرّف على وجهك', confirmBtn: 'تأكيد ببصمة الوجه',
     tap: 'اضغط على الأيقونة ثم انظر إلى هاتفك', scanning: 'انظر إلى هاتفك…', signin: 'انظر إلى هاتفك لتسجيل الدخول.' },
   android: { icon: 'fingerprint', art: FINGER_ART, name: 'البصمة', login: 'الدخول بالبصمة', auto: 'إظهار البصمة تلقائياً', confirm: 'تأكيد العمليات بالبصمة',
-    use: 'استخدم البصمة', on: 'تفعيل البصمة', why: 'استخدم بصمة الإصبع بدلاً من الرمز السري.', off: 'البصمة غير مفعّلة بعد', confirmBtn: 'تأكيد بالبصمة',
+    use: 'استخدم البصمة', on: 'تفعيل البصمة', why: 'استخدم بصمة الإصبع بدلاً من الرمز السري.', off: 'البصمة غير مفعّلة بعد', done: 'تم تفعيل البصمة.', stop: 'إيقاف البصمة', stopped: 'توقفت البصمة.', none: 'لا توجد بصمة في هاتفك', noneWhy: 'أضف بصمتك من إعدادات الجوال، ثم فعّلها هنا.', changed: 'تغيّرت البصمات في هاتفك', failed: 'لم نتعرّف على بصمتك', confirmBtn: 'تأكيد بالبصمة',
     tap: 'ضع إصبعك على المستشعر', scanning: 'ضع إصبعك على المستشعر', signin: 'ضع إصبعك على المستشعر لتسجيل الدخول.' } };
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function applyBio() {
@@ -874,7 +936,7 @@ const confirmPad = {
     this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
     if (this.v.length < 4) return;
     setTimeout(() => {
-      if (tries.check(this.v)) return receipt();
+      if (tries.check(this.v)) return this.verify ? this.verify.then() : submit();
       $('#confirmDots').classList.add('shake'); $('#confirmErr').hidden = false;
       setTimeout(() => { $('#confirmDots').classList.remove('shake'); this.v = ''; this.draw(); }, 450);
     }, 180);
@@ -909,11 +971,11 @@ const RC = {
 const money = (v, cur) => `<bdi dir="ltr" class="m">${amtHTML(v)} <small>${cur}</small></bdi>`;
 // success mark on every receipt (user 22-12): the logo's bills in the success colour, a gust through them on a loop
 const RC_BILLS = `<svg class="bills" viewBox="0 0 11.18 6.38" aria-hidden="true" focusable="false"><polygon class="b-back1" points="2.57 1.01 1.03 .72 0 6.38 .42 6.38 2.57 1.01"/><polygon class="b-back2" points="5.03 .81 3.34 .12 .84 6.38 1.38 6.38 5.03 .81"/><path class="b-front" d="M5.87,1.97c.12.08.26.11.4.11.27,0,.51-.14.66-.33l2.3,1.51c-.06.11-.11.25-.11.4,0,.27.14.5.34.66l-1.36,2.06h1.14l1.94-2.97L6.01,0,1.83,6.38h1.14L5.87,1.97Z"/><path class="b-coin" d="M5.75,5.16c-.68,0-1.22.54-1.23,1.22h2.44C6.96,5.7,6.42,5.16,5.75,5.16"/></svg>`;
-function ticket({ title, amount, cur, rows, tone = '', pay = false }) {
+function ticket({ title, amount, cur, rows, pay = false, status = 'ok' }) {
   return `<article class="rc">
     <header class="rc-head"><img class="lt" src="assets/logos/emblem-color.svg" alt="محفظة سبأ"><img class="dk" src="assets/logos/emblem-white.svg" alt=""></header>
-    <div class="rc-done">${RC_BILLS}<span class="rc-ok">${icon('check-circle')}ناجحة</span></div>
-    <div class="rc-hero">${pay ? icon('sabapay') : ''}<h2 id="sheetTitle" class="rc-title">${title}</h2>${amount ? `<p class="rc-amt ${tone}" dir="ltr"><b>${amtHTML(amount)}</b><span>${cur}</span></p>` : ''}</div>
+    <div class="rc-done st-${status}">${RC_BILLS}<span class="rc-ok">${STATE[status][1]}</span></div>
+    <div class="rc-hero">${amount ? `<p class="rc-amt" dir="ltr"><b>${amtHTML(amount)}</b><span>${cur}</span></p>` : ''}<h2 id="sheetTitle" class="rc-title">${pay ? `<span>${status === 'ok' ? 'مدفوع عبر سبأ باي' : 'سبأ باي'}</span>${icon('sabapay')}` : title}</h2></div>
     <dl class="rc-rows">${rows.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>
     <p class="rc-foot">محفظة سبأ · بنك سبأ الأفريقي</p>
   </article>`;
@@ -926,17 +988,22 @@ const newCard = () => Array.from({ length: 16 }, () => Math.floor(Math.random() 
 const cardRow = v => ['رقم الكرت', `<b class="rc-code card16" dir="ltr">${v.replace(/(\d{4})(?=\d)/g, '$1 ')}</b>`];
 const cardBtns = (v, dial = true) => `<div class="card-btns"><button class="btn secondary" type="button" data-copy="${v}">${icon('copy')}نسخ الرقم</button>${dial ? `<a class="btn primary" href="tel:*166%23${v}%23" data-dial="*166#${v}#">${icon('phone')}تعبئة الرصيد</a>` : ''}</div>`;
 document.addEventListener('click', e => { const a = e.target.closest('[data-dial]'); if (!a) return; navigator.clipboard?.writeText(a.dataset.dial).catch(() => {}); toast('اضغط اتصال لتعبئة الرصيد. الرمز منسوخ أيضاً.'); });
+// codes the customer must be able to find again: made once per operation, shown on the receipt and in the history
+const CODES = {
+  code: s => { const v = s.code ||= Array.from({ length: 3 }, () => Math.floor(1000 + Math.random() * 9000)).join('-'); return ['رمز البطاقة', `<b class="rc-code" dir="ltr">${v}</b>${copyBtn(v)}`]; },
+  remitNo: s => { const v = s.remitNo ||= String(Math.floor(1e9 + Math.random() * 9e9)); return ['رقم الحوالة للمستلم', `<bdi dir="ltr">${v}</bdi>${copyBtn(v)}`]; },
+  voucher: s => { const v = s.voucher ||= String(Math.floor(100000 + Math.random() * 900000)); return ['رمز القسيمة', `<b class="rc-code" dir="ltr">${v}</b>${copyBtn(v)}`]; } };
+const codesOf = s => (RC[s.form]?.rows || []).filter(r => CODES[r]).map(r => CODES[r](s));
 function receipt() {
   const d = new Date(), pad = x => String(x).padStart(2, '0'), s = form.sum, spec = RC[s.form] || RC.wallet;
-  const ref = String(Math.floor(10000000 + Math.random() * 90000000));
+  const ref = s.ref ||= newRef();
   const acct = n => `${n === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي'} · <bdi dir="ltr">77 •• •• 12</bdi>`;
   const cell = {
     dest: l => [ 'الجهة', l ], bank: (l = 'البنك') => [l, s.bank], get: () => ['المبلغ المستلم', s.get && money(...s.get.split(' '))], rate: () => ['سعر الصرف', `<bdi dir="ltr">1 USD = ${s.cur === 'USD' ? FX.buy : FX.sell} DJF</bdi>`],
-    service: () => ['الخدمة', s.service], card: () => cardRow(s.card), brand: () => ['العلامة', raw(s.brand)], product: () => ['المنتج', `<bdi dir="ltr" data-raw>${esc(s.product)}</bdi>`], code: () => { const v = Array.from({ length: 3 }, () => Math.floor(1000 + Math.random() * 9000)).join('-'); return ['رمز البطاقة', `<b class="rc-code" dir="ltr">${v}</b>${copyBtn(v)}`]; }, purpose: () => ['الغرض من التحويل', s.purpose], memo: () => ['ملاحظات', s.memo && raw(s.memo)], partner: () => [s.form === 'remit' || s.form === 'code-remit' ? 'الجهة / الدولة' : 'الجهة', s.partner],
+    service: () => ['الخدمة', s.service], card: () => cardRow(s.card), brand: () => ['العلامة', raw(s.brand)], product: () => ['المنتج', `<bdi dir="ltr" data-raw>${esc(s.product)}</bdi>`], code: () => CODES.code(s), purpose: () => ['الغرض من التحويل', s.purpose], memo: () => ['ملاحظات', s.memo && raw(s.memo)], partner: () => [s.form === 'remit' || s.form === 'code-remit' ? 'الجهة / الدولة' : 'الجهة', s.partner],
     sender: () => ['اسم المرسل', `<span class="rc-name">${SENDER}</span>`], name: l => [l, s.name], to: l => [l, `<bdi dir="ltr">${esc(s.to)}</bdi>`], phone: l => [l, `<bdi dir="ltr">${esc(s.phone)}</bdi>`],
     from: () => ['من حساب', acct(s.cur)], toAcct: () => ['إلى حساب', acct(s.cur === 'USD' ? 'DJF' : 'USD')], into: () => ['إلى حساب', acct(s.cur)],
-    remitNo: () => { const v = String(Math.floor(1e9 + Math.random() * 9e9)); return ['رقم الحوالة للمستلم', `<bdi dir="ltr">${v}</bdi>${copyBtn(v)}`]; },
-    voucher: () => { const v = String(Math.floor(100000 + Math.random() * 900000)); return ['رمز القسيمة', `<b class="rc-code" dir="ltr">${v}</b>${copyBtn(v)}`]; },
+    remitNo: () => CODES.remitNo(s), voucher: () => CODES.voucher(s),
     time: () => ['الوقت', `<bdi dir="ltr">${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} - ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</bdi>`],
     net: () => ['الصافي', money(fmt(s.amt), s.cur)], fees: () => ['الرسوم', '<span class="muted">حسب تعرفة البنك</span>']
   };
@@ -946,9 +1013,10 @@ function receipt() {
   const after = s.amt && s.fromAcct && s.form !== 'dmoney-in' ? money(fmt(BAL[s.cur] - s.amt), s.cur) : '';
   form.last = { trail: form.trail, fields: s.fields, store: s.form === 'store' && s.pick };
   const tone = s.form === 'dmoney-in' ? 'pos' : s.form === 'between' ? '' : 'neg'; // money in / out of this wallet
-  sheet(`${rcX}${ticket({ title: spec.title, amount: s.amount && !spec.noAmount ? ({ pos: '+', neg: '−' }[tone] ?? '') + fmt(s.amt) : '', cur: s.cur, rows, tone, pay: ['pay', 'merchant'].includes(s.form) })}
+  sheet(`${rcX}${ticket({ title: spec.title, amount: s.amount && !spec.noAmount ? ({ pos: '+', neg: '−' }[tone] ?? '') + fmt(s.amt) : '', cur: s.cur, rows, pay: ['pay', 'merchant'].includes(s.form) })}
     ${s.card ? cardBtns(s.card, !sent) : ''}
     ${after ? `<div class="rc-after"><span>الرصيد بعد العملية:</span><b data-v='${after}'>${DOTS}</b><button class="sq sm" type="button" id="rcBal" aria-pressed="false" aria-label="إظهار الرصيد">${icon('eye-off')}</button></div>` : ''}
+    ${receiptExtras(s)}
     <div class="rc-swap"><div class="rc-actions">
       <button class="rc-act" type="button" id="rcShare">${icon('share')}<span>مشاركة</span></button>
       <button class="rc-act" type="button" ${spec.rows.includes('sender') ? 'id="rcPdf"' : 'data-done="تم تنزيل الإيصال بصيغة PDF."'}>${icon('pdf')}<span>PDF</span></button>
@@ -963,6 +1031,7 @@ function receipt() {
 }
 /* a short, soft rising chime when the receipt appears (user 22-12); synthesised, so no sound file */
 function successChime() {
+  if (localStorage.getItem('sw-fx') === '0') return;
   try {
     const c = successChime.c ||= new (window.AudioContext || window.webkitAudioContext)(); c.resume();
     const t = c.currentTime + .05;
@@ -981,7 +1050,11 @@ $('#sheetWrap').addEventListener('click', e => {
   if (b) { const on = b.getAttribute('aria-pressed') !== 'true', v = $('.rc-after b'); b.setAttribute('aria-pressed', on); v.innerHTML = on ? v.dataset.v : DOTS; $('use', b).setAttribute('href', `assets/icons.svg#${on ? 'eye' : 'eye-off'}`); return; }
   if (e.target.closest('#rcRepeat')) { const l = form.last; flow.done = false; closeSheet(); if (l.store) return openBrand(...l.store); openForm(l.trail); for (const [id, v] of l.fields) if ($('#' + id)) $('#' + id).value = v; $('#fFrom')?.dispatchEvent(new Event('change', { bubbles: true })); toast('تم تعبئة بيانات العملية السابقة.'); }
 });
-onEnter.confirm = () => { $('.back', screens.confirm).dataset.go = form.sum?.form === 'store' ? 'brand' : 'svcform'; confirmPad.reset(); $('#confirmUseBio').hidden = !$('#bioConfirm').checked; };
+onEnter.confirm = () => { // the PIN page confirms a payment, or proves who is there before a setting changes (flow.verify)
+  const v = confirmPad.verify = flow.verify; flow.verify = null;
+  const old = !v && quick.on('pay') && bioStale(); $('h1', screens.confirm).textContent = v ? v.title : 'تأكيد العملية'; $('#confirmSub').textContent = v ? 'أدخل رمزك السري الحالي أولاً.' : old ? 'تغيّرت بصمات هاتفك، فأدخل رمزك السري هذه المرة.' : 'أدخل رمزك السري لإتمام العملية.';
+  $('.back', screens.confirm).dataset.go = v ? v.back : form.sum?.form === 'store' ? 'brand' : 'svcform'; confirmPad.reset();
+  $('#confirmUseBio').hidden = !!v || old || !quick.on('pay'); };
 
 /* history (sample rows only) */
 const HIST = [['استلام تحويل من س. ع.', 'اليوم، 19:14', '+1,500 DJF', 'pos', 'receive-money'], ['سبأ باي · سوبرماركت', 'اليوم، 19:09', '−230 DJF', 'neg', 'sabapay'], ['من البنك إلى المحفظة', 'أمس، 02:20', '+500 DJF', 'pos', 'wallet-in'],
@@ -1004,8 +1077,9 @@ const HIST = [['استلام تحويل من س. ع.', 'اليوم، 19:14', '+1
   ['سحب نقدي', '8 نوفمبر، 12:00', '−600 DJF', 'neg', 'cash-withdraw'],
   ['تحويل إلى أ. م.', '5 نوفمبر، 20:30', '−500 DJF', 'neg', 'transfer', '77241536'],
   ['سبأ باي · محطة وقود', '2 نوفمبر، 09:05', '−450 DJF', 'neg', 'sabapay']]; // sample rows (user 22-12), last item = the other wallet's number; the November DJF ones add up to November in the statistics
-const opRef = i => String(84317562 + i * 7919); // sample reference of a row
-const histRow = i => { const h = HIST[i]; return `<li data-h="${i}" tabindex="0">${icon(h[4])}<div><b>${h[0]}</b><small>${h[1]}</small></div><span class="${h[3]}">${money(...h[2].split(/ (?=[A-Z]+$)/))}</span></li>`; };
+const STATE = { ok: ['ناجحة', 'عملية ناجحة'], pending: ['قيد التأكيد', 'عملية قيد التأكيد'], failed: ['فاشلة', 'عملية فاشلة'] };
+HIST.forEach((h, i) => { h.ref = String(84317562 + i * 7919); h.status = 'ok'; if (h[4] === 'airtime') h.card = h.ref + h.ref; }); const HIST0 = HIST[0], opRef = i => HIST[i].ref; // sample reference of a row
+const histRow = i => { const h = HIST[i]; return `<li data-h="${i}" tabindex="0">${icon(h[4])}<div><b>${h[0]}</b><small><span>${h[1]}</span> <i class="op-st ${h.status}">${STATE[h.status][0]}</i></small></div><span class="${h[3]}">${money(...h[2].split(/ (?=[A-Z]+$)/))}</span></li>`; };
 /* filters of the reports (user 23-12): one search for the history, the statement and the custom search */
 const OPS = { 'تحويل': ['transfer'], 'استلام تحويل': ['receive-money'], 'تغذية المحفظة': ['wallet-in'], 'سبأ باي': ['sabapay'], 'سداد الفواتير': ['bills'], 'شحن الرصيد': ['airtime'], 'سحب نقدي': ['cash-withdraw', 'atm'], 'المتجر الرقمي': ['store'] };
 const CURS = { DJF: 'الفرنك · DJF', USD: 'الدولار · USD' };
@@ -1019,16 +1093,18 @@ function histDay(i) { // the sample rows carry a written day; the real app gets 
 const findOps = ({ op = 'all', cur = 'all', num = '', from = '', to = '' }) => HIST.map((_, i) => i).filter(i => { const h = HIST[i], day = histDay(i);
   return (op === 'all' || OPS[op].includes(h[4])) && (cur === 'all' || h[2].endsWith(cur)) && (!num || h[5] === num) && (!from || day >= from) && (!to || day <= to); });
 const NONE = `<div class="none">${icon('search')}<b>لا توجد عمليات مطابقة</b><p>غيّر الفلتر وحاول مرة أخرى.</p></div>`;
-$('#hfOp').innerHTML = opOpts; $('#hfCur').innerHTML = curOpts;
-const drawHist = () => $$('ul.hist-rows').forEach(ul => { const l = ul.id === 'histList' ? findOps({ op: $('#hfOp').value, cur: $('#hfCur').value }) : HIST.map((_, i) => i).slice(0, +ul.dataset.max || 99); ul.innerHTML = l.map(histRow).join('') || `<li class="none-li">${NONE}</li>`; });
+$('#hfOp').innerHTML = opOpts.replace('كل العمليات', 'كل العمليات\u200f'); $('#hfCur').innerHTML = curOpts.replace('كل العملات', 'كل العملات\u200f'); // the invisible mark gives these two narrow filters their own short French and English
+const drawHist = () => { if (sfOn()) drawSearch(); $$('ul.hist-rows:not(.sf-list)').forEach(ul => { const l = ul.id === 'histList' ? findOps({ op: $('#hfOp').value, cur: $('#hfCur').value }) : HIST.map((_, i) => i).slice(0, +ul.dataset.max || 99); ul.innerHTML = l.map(histRow).join('') || `<li class="none-li">${NONE}</li>`; }); };
+let sfOn = () => false; // set once the search page exists
 drawHist();
 $('.hf').addEventListener('change', () => { $$('.hf select').forEach(s => s.parentElement.classList.toggle('on', s.value !== 'all')); drawHist(); });
 onEnter.history = () => { screens.history.scrollTop = 0; $$('.hf select').forEach(s => { s.value = 'all'; s.parentElement.classList.remove('on'); }); drawHist(); };
-$('#histRefresh').addEventListener('click', () => { drawHist(); toast('تم تحديث السجل.'); });
+$('#histRefresh').addEventListener('click', () => net.off ? toast('لا يوجد اتصال. السجل من آخر تحديث.') : loadList(() => toast(demo.srv === 'none' ? 'تعذر التحديث. السجل من آخر تحديث.' : 'تم تحديث السجل.')));
 
 /* profile & settings */
 $('#myQr').addEventListener('click', () => sheet(`<div class="sheet-ic big">${icon('qr-code')}</div><h2 id="sheetTitle">رمز QR الخاص بك</h2><p>شارك الرمز ليحوّل إليك الآخرون مباشرة. يظهر الرمز الحقيقي في التطبيق.</p><p class="center" dir="ltr"><b>77 •• •• 12 · DJF</b></p><button class="btn primary" type="button" data-done="تم فتح قائمة المشاركة.">مشاركة</button><button class="btn ghost" type="button" data-sheet="close">إغلاق</button>`));
-$('#changePin').addEventListener('click', () => { flow.mode = 'change'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); });
+const changePin = () => { if (net.off) return offTell('لم يتغير رمزك السري'); flow.mode = 'change'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); };
+$('#changePin').addEventListener('click', () => pinGate('تغيير الرمز السري', changePin)); // the current PIN, then the code, then the new one twice
 $('#trustedDevice').addEventListener('click', () => sheet(`<div class="sheet-ic">${icon('device')}</div><h2 id="sheetTitle">تغيير الجهاز المعتمد</h2><p>استخدم هذه الخدمة لاعتماد هذا الجهاز للدخول إلى حسابك. بعد التأكيد يصبح هذا الجهاز هو الجهاز المعتمد الوحيد.</p>
   <ul><li>${icon('warning')}<span><b>تنبيه أمني:</b> لا تؤكد الطلب إلا إذا كنت أنت من طلب تغيير الجهاز.</span></li></ul><button class="btn primary" type="button" data-done="تم إرسال رمز التحقق إلى رقمك المسجّل.">تأكيد الطلب</button><button class="btn ghost" type="button" data-sheet="close">إلغاء</button>`));
 const langSheet = () => sheet(`<h2 id="sheetTitle">اللغة</h2><div class="choices">${[['ar', 'العربية'], ['fr', 'Français'], ['en', 'English']].map(([l, n]) => `<button type="button" data-lang="${l}"${getLang() === l ? ' class="on"' : ''}>${n}${getLang() === l ? ' ' + icon('check') : ''}</button>`).join('')}</div>`);
@@ -1062,22 +1138,22 @@ document.addEventListener('click', e => {
 /* contacts, favourites and QR scan for the beneficiary field */
 const PEOPLE = [['سارة م.', '77 10 20 30'], ['عمر ك.', '77 45 61 08'], ['ليلى ع.', '77 92 33 15'], ['يوسف ح.', '77 58 70 44'], ['أمينة ر.', '77 31 24 09'], ['حمزة د.', '77 66 05 18'], ['أمين م.', '77 24 15 36'], ['فهد ح.', '77 83 02 47']];
 const FAVS = PEOPLE.slice(0, 4); // two women, two men
-const peopleList = (list, kind) => `<div class="choices">${list.map(p => `<button type="button" data-fill="${p[1]}">${icon(kind === 'fav' ? 'heart' : 'user')}<span>${p[0]}</span><em dir="ltr">${p[1]}</em></button>`).join('')}</div>`;
+const peopleList = (list, kind) => `<div class="choices">${list.map(p => `<div class="ppl"><button type="button" data-fill="${p[1]}">${icon(kind === 'fav' ? 'heart' : 'user')}<span>${esc(p[0])}</span><em dir="ltr">${p[1]}</em></button>${kind === 'fav' ? `<button type="button" class="ppl-ed" data-favedit="${FAVS.indexOf(p)}" aria-label="تعديل المستفيد">${icon('edit')}</button>` : ''}</div>`).join('')}</div>`;
 $('#svcFields').addEventListener('click', e => {
   const b = e.target.closest('[data-pick]'); if (!b) return;
   const k = b.dataset.pick;
   if (k === 'scan') { scan.target = true; return go('scan'); }
-  pickPerson(k);
+  k === 'contacts' ? contactsOk(() => pickPerson(k)) : pickPerson(k);
 });
 function pickPerson(k) {
   const list = k === 'fav' ? FAVS : PEOPLE;
-  sheet(`<h2 id="sheetTitle">${k === 'fav' ? 'المفضلة' : 'جهات الاتصال'} <span class="count">${list.length}</span></h2><div class="f-box search">${icon('search')}<input id="pplSearch" placeholder="بحث بالاسم أو الرقم" aria-label="بحث"></div><div id="pplList">${peopleList(list, k)}</div><button class="btn ghost" type="button" data-sheet="close">إلغاء</button>`);
+  sheet(`<h2 id="sheetTitle">${k === 'fav' ? 'المفضلة' : 'جهات الاتصال'} <span class="count">${list.length}</span></h2><div class="f-box search">${icon('search')}<input id="pplSearch" placeholder="بحث بالاسم أو الرقم" aria-label="بحث"></div><div id="pplList">${list.length ? peopleList(list, k) : '<p class="muted center">لا يوجد مستفيدون محفوظون. احفظهم من الإيصال بعد التحويل.</p>'}</div><button class="btn ghost" type="button" data-sheet="close">إلغاء</button>`);
   $('#pplSearch').addEventListener('input', e => { const q = e.target.value.replace(/\s/g, '').toLowerCase(); $('#pplList').innerHTML = peopleList(list.filter(p => tr(p[0]).replace(/\s/g, '').toLowerCase().includes(q) || p[1].replace(/\s/g, '').includes(q)), k) || ''; if (!$('#pplList [data-fill]')) $('#pplList').innerHTML = '<p class="muted center">لا توجد نتائج.</p>'; });
 }
 $('#sheetWrap').addEventListener('click', e => {
   const b = e.target.closest('[data-fill]'); if (!b) return;
   if (current === screens.search) { return filterSheet('search', { ...sfDraft, num: b.dataset.fill.replace(/\D/g, '') }); }
-  const f = $('#f_to') || $('#f_other'); f.value = b.dataset.fill; f.closest('.f').classList.remove('err'); closeSheet();
+  const f = $('#f_to') || $('#f_other') || $('#f_mobile'); f.value = b.dataset.fill; f.dispatchEvent(new Event('input', { bubbles: true })); $('.suggest')?.remove(); f.closest('.f').classList.remove('err'); closeSheet();
 });
 
 /* scan QR: simulated camera, finds a code after 2 s or on tap */
@@ -1087,15 +1163,16 @@ function scanFound() {
   if (current !== screens.scan) return; clearTimeout(scan.timer);
   $('#viewfinder').classList.add('found'); $('#scanHint').textContent = 'تم التعرّف على الرمز.';
   setTimeout(() => {
-    if (scan.target) { scan.target = false; go('svcform'); $('#f_to').value = CODE; $('#f_to').closest('.f').classList.remove('err'); return; }
+    if (current !== screens.scan) return; if (scan.target) { scan.target = false; go('svcform'); $('#f_to').value = CODE; $('#f_to').closest('.f').classList.remove('err'); return; }
     openForm(findPath(['pay'])); $('#f_to').value = CODE;
   }, 500);
 }
 onEnter.scan = () => {
   $('#viewfinder').classList.remove('found'); $('#scanHint').textContent = 'وجّه الكاميرا نحو رمز الكاشير أو التاجر أو الوكيل.';
-  clearTimeout(scan.timer); scan.timer = setTimeout(scanFound, 2000);
+  clearTimeout(scan.timer); screens.scan.classList.add('no-cam'); $('.back', screens.scan).dataset.go = scan.target ? 'svcform' : 'home'; cameraOk(startCam);
 };
-$('#viewfinder').addEventListener('click', scanFound);
+const startCam = () => { screens.scan.classList.remove('no-cam'); clearTimeout(scan.timer); if (current === screens.scan) scan.timer = setTimeout(scanFound, 2000); };
+$('#viewfinder').addEventListener('click', () => localStorage.getItem('sw-perm-camera') === '1' ? scanFound() : cameraOk(startCam));
 $('#scanGallery').addEventListener('click', scanFound);
 $('#scanFlash').addEventListener('click', e => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); $('#viewfinder').classList.toggle('lit', on); });
 $('#scanMine').addEventListener('click', () => { clearTimeout(scan.timer); $('#myQr').click(); });
@@ -1114,13 +1191,15 @@ drawNotif();
 $('#notifList').addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; const n = NOTIF[li.dataset.n]; n[4] = false; drawNotif(); openNotif(n); });
 /* notification content (user 22-12): sample data only; the first notification carries a full demo with its transfer details */
 function openNotif(n) {
-  const h = HIST[n[5]], from = n[5] === 0; // only the received transfer has a sender
+  if (n.ask) return incoming(n);
+  const h = HIST[n[5]], from = h === HIST0; // only the received transfer has a sender
   sheet(`<div class="nt-head">${icon(n[0])}<small>${n[3]}</small></div>
     <h2 id="sheetTitle" class="nt-title">${n[1]}</h2><p class="nt-body">${n[2]}</p>
-    ${h ? `<dl class="rc-rows nt-rows">${from ? `<div><dt>من</dt><dd>س. ع. · <bdi dir="ltr">77 •• •• 48</bdi></dd></div>` : ''}<div><dt>المبلغ</dt><dd>${money(...h[2].split(' '))}</dd></div><div><dt>${from ? 'إلى حساب' : 'من حساب'}</dt><dd>الحساب الرئيسي</dd></div><div><dt>رقم العملية</dt><dd><bdi dir="ltr">${opRef(n[5])}</bdi></dd></div></dl>
+    ${h ? `<dl class="rc-rows nt-rows">${from ? `<div><dt>من</dt><dd>س. ع. · <bdi dir="ltr">77 •• •• 48</bdi></dd></div>` : ''}<div><dt>المبلغ</dt><dd>${money(...h[2].split(' '))}</dd></div><div><dt>${from ? 'إلى حساب' : 'من حساب'}</dt><dd>${h[2].endsWith('USD') ? 'حساب الدولار' : 'الحساب الرئيسي'}</dd></div><div><dt>رقم العملية</dt><dd><bdi dir="ltr">${opRef(n[5])}</bdi></dd></div></dl>
     <button class="btn primary" type="button" id="ntHist" data-op="${n[5]}">عرض في سجل العمليات</button>` : ''}
     ${n[6] ? `<dl class="rc-rows nt-rows"><div><dt>${cardRow(n[6])[0]}</dt><dd>${cardRow(n[6])[1]}</dd></div></dl>${cardBtns(n[6], n[7])}` : ''}
-    <button class="btn ${h || n[6] ? 'ghost' : 'primary'}" type="button" data-sheet="close">إغلاق</button>`);
+    ${n.stop && !frozen() ? act('ntStop', n.stop === true ? 'إيقاف المحفظة' : n.stop, 'primary', 'lock') : ''}
+    <button class="btn ${h || n[6] || n.stop ? 'ghost' : 'primary'}" type="button" data-sheet="close">إغلاق</button>`);
 }
 $('#sheetWrap').addEventListener('click', e => { const b = e.target.closest('#ntHist'); if (b) { closeSheet(); showOp(b.dataset.op); } });
 function showOp(i) { // open the history on one operation and light it up for a moment (user 23-12)
@@ -1134,7 +1213,7 @@ function showOp(i) { // open the history on one operation and light it up for a 
 $('#notifRead').addEventListener('click', () => { NOTIF.forEach(n => n[4] = false); drawNotif(); toast('تم تحديد كل الإشعارات كمقروءة.'); });
 
 /* support chat (local demo: replies are canned) */
-const REPLIES = { 'حالة حوالة': 'أرسل لي رقم الحوالة وسأتحقق من حالتها.', 'مشكلة في عملية': 'نأسف لذلك. أرسل رقم المرجع الموجود في الإيصال.', 'نسيت الرمز السري': 'يمكنك استعادته من شاشة الدخول عبر «نسيت الرمز السري؟».', 'التحدث مع موظف': 'سيتواصل معك أحد موظفينا خلال دقائق.' };
+const REPLIES = { 'حالة حوالة': 'أرسل لي رقم الحوالة وسأتحقق من حالتها.', 'مشكلة في عملية': 'نأسف لذلك. افتح العملية من السجل واضغط «أبلغ عن مشكلة»، ويصلنا رقمها تلقائياً.', 'نسيت الرمز السري': 'يمكنك استعادته من شاشة الدخول عبر «نسيت الرمز السري؟».', 'التحدث مع موظف': 'سيتواصل معك أحد موظفينا في أوقات عمل البنك.' };
 const bubble = (txt, me) => { const d = document.createElement('div'); d.className = 'bubble' + (me ? ' me' : ''); d.textContent = txt; $('#msgs').append(d); $('#msgs').scrollTop = 1e6; return d; };
 function say(txt) {
   bubble(txt, true); const w = bubble('…'); w.classList.add('typing');
@@ -1149,7 +1228,7 @@ $('#composer').addEventListener('submit', e => { e.preventDefault(); const v = $
 const pickF = (id, label, ic, opts) => `<div class="f"><label for="${id}">${label}</label><div class="f-box">${icon(ic)}<select id="${id}" required>${opts}</select>${icon('chevron-down')}</div></div>`;
 const dayF = (id, label, v) => `<div class="f"><label for="${id}">${label}</label><div class="f-box">${icon('calendar')}<input type="date" id="${id}" value="${v}" max="${isoDay(new Date())}" required></div><p class="f-err">${icon('error')}<span>تاريخ النهاية قبل تاريخ البداية.</span></p></div>`;
 const sfNew = () => ({ op: 'all', cur: 'all', num: '', from: '', to: '' });
-let sf = sfNew(), sfDraft, sfDone = false;
+let sf = sfNew(), sfDraft, sfDone = false; sfOn = () => sfDone;
 const hasNum = op => ['all', 'تحويل', 'استلام تحويل'].includes(op); // the other services have no second wallet
 function filterSheet(mode, q = mode === 'pdf' ? sfNew() : sf) {
   const pdf = mode === 'pdf';
@@ -1165,7 +1244,7 @@ $('#sheetWrap').addEventListener('change', e => { if (e.target.id === 'sfOp' && 
 $('#sheetWrap').addEventListener('input', e => { if (!e.target.closest('#sfForm')) return; e.target.closest('.f').classList.remove('err'); $('#sfTo').closest('.f').classList.remove('err'); $('#sfNone').hidden = true;
   if (e.target.id === 'sfNum') { const d = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = d.replace(/(\d\d)(?=\d)/g, '$1 '); } });
 $('#sheetWrap').addEventListener('click', e => {
-  if (e.target.closest('#sfPick')) { sfDraft = sfRead(); return pickPerson('contacts'); }
+  if (e.target.closest('#sfPick')) { sfDraft = sfRead(); return contactsOk(() => pickPerson('contacts'), () => filterSheet('search', sfDraft)); }
   if (e.target.closest('#sfClear')) { sf = sfNew(); sfDone = false; closeSheet(); return drawSearch(); }
   if (!e.target.closest('#sfGo')) return;
   const q = sfRead(), badNum = q.num && !/^77\d{6}$/.test(q.num), badDay = q.from && q.to && q.to < q.from;
@@ -1192,8 +1271,9 @@ $('#sheetWrap').addEventListener('click', e => { if (!e.target.closest('#rpShow'
 /* history: tap a row for its details; print */
 document.addEventListener('click', e => {
   const li = e.target.closest('.hist-rows li[data-h]'); if (!li) return; const h = HIST[li.dataset.h];
-  const [v, cur] = h[2].split(/ (?=[A-Z]+$)/), ref = opRef(li.dataset.h), card = h[4] === 'airtime' && (ref + ref); // sample card number, so a lost card can be found again
-  sheet(`${rcX}${ticket({ title: h[0], amount: v, cur, tone: h[3], pay: h[4] === 'sabapay', rows: [['رقم العملية', `<bdi dir="ltr">${ref}</bdi>${copyBtn(ref)}`], ['الوقت', h[1]], ['المبلغ', money(v, cur)], ...(card ? [cardRow(card)] : [])] })}${card ? cardBtns(card) : ''}
+  const [v, cur] = h[2].split(/ (?=[A-Z]+$)/), ref = opRef(li.dataset.h), card = h.status === 'ok' && h.card; // so a lost card can be found again
+  sheet(`${rcX}${ticket({ title: h[0], status: h.status, amount: v, cur, pay: h[4] === 'sabapay', rows: [['رقم العملية', `<bdi dir="ltr">${ref}</bdi>${copyBtn(ref)}`], ...(h[4] === 'sabapay' && h[0].includes(' · ') ? [['التاجر', h[0].split(' · ')[1]]] : []), ['الوقت', h[1]], ['المبلغ', money(v, cur)], ...(h.codes || []), ...(card ? [cardRow(card)] : [])] })}${h.status === 'pending' ? `<p class="note warn">${icon('clock')}<span>لم يصلنا التأكيد بعد. لا تُعد الدفع، وسنبلغك بالنتيجة.</span></p>` : h.status === 'failed' ? `<p class="note">${icon('info')}<span>لم يُخصم أي مبلغ من حسابك.</span></p>` : ''}${card ? cardBtns(card, !h.sent) : ''}
+    <div class="rc-links">${reportLink(ref)}</div>
     <div class="rc-actions"><button class="rc-act" type="button" data-done="تم فتح قائمة المشاركة.">${icon('share')}<span>مشاركة</span></button><button class="rc-act" type="button" data-done="تم تنزيل الإيصال بصيغة PDF.">${icon('pdf')}<span>PDF</span></button></div>`);
 });
 $('#histPrint').addEventListener('click', () => toast($('#histList [data-h]') ? 'تم تجهيز كشف العمليات بصيغة PDF.' : 'لا توجد نتائج لتصديرها.'));
@@ -1207,13 +1287,13 @@ $('#shareRow').addEventListener('click', () => sheet(`<div class="sheet-ic">${ic
 function fitLabels() { $$('.svc .tile span').forEach(s => { s.style.fontSize = ''; let f = parseFloat(getComputedStyle(s).fontSize); while (s.scrollWidth > s.clientWidth + 1 && f > 11) s.style.fontSize = (f -= .5) + 'px'; }); }
 
 /* ===== Errors and checks from the developer's screenshots (21-12-2026). Sample data only. ===== */
-const BAL = { DJF: 24750, USD: 185.40 };
+const BAL = { DJF: 24750, USD: 185.40 }; const free = cur => BAL[cur] - HIST.reduce((n, h) => n + (h.status === 'pending' && h.hold?.[0] === cur ? h.hold[1] : 0), 0); // what is still waiting cannot be spent again
 const fmt = v => (Math.round(v * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
 // what the customer typed, shown again before paying and on the receipt
 const INFO = { bill: [['رقم الفاتورة أو العقد', 'bill']], airtime: [['أُرسل الكرت إلى', 'other']], dju: [['السنة الدراسية', 'year'], ['رقم الطالب', 'student'], ['رقم الموبايل', 'mobile']], zakat: [['البيان', 'note']] };
-const PERSON_FORMS = ['wallet', 'bank', 'dmoney-out', 'dmoney-in', 'remit'];
+const PERSON_FORMS = ['wallet', 'bank', 'dmoney-out', 'dmoney-in', 'remit', 'request'];
 const SAMPLE_NAMES = ['محمد ع.', 'فاطمة ح.', 'علي س.', 'هدى م.'];
-const nameOf = num => { const d = num.replace(/\D/g, ''); const p = PEOPLE.find(x => x[1].replace(/\D/g, '') === d); return p ? p[0] : SAMPLE_NAMES[+d.slice(-1) % SAMPLE_NAMES.length]; };
+const nameOf = num => { const d = num.replace(/\D/g, ''); const p = [...FAVS, ...PEOPLE].find(x => x[1].replace(/\D/g, '') === d); return p ? esc(p[0]) : SAMPLE_NAMES[+d.slice(-1) % SAMPLE_NAMES.length]; };
 function failSheet(title, text, rows = []) {
   sheet(`<div class="sheet-ic err">${icon('error')}</div><h2 id="sheetTitle">${title}</h2><p>${text}</p>
     ${rows.length ? `<dl class="sum">${rows.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>` : ''}
@@ -1221,9 +1301,9 @@ function failSheet(title, text, rows = []) {
 }
 // no connection: the review bar can switch the network off to show this state
 const net = { off: false };
-function noInternet() { sheet(`<div class="sheet-ic err">${icon('wifi-off')}</div><h2 id="sheetTitle">لا يوجد اتصال بالإنترنت</h2><p>تأكد من اتصالك بشبكة Wi-Fi أو بيانات الجوال، ثم حاول مرة أخرى.</p><button class="btn primary" type="button" id="netRetry">إعادة المحاولة</button><button class="btn ghost" type="button" data-sheet="close">إغلاق</button>`); }
+function noInternet() { sheet(`<div class="sheet-ic err">${icon('wifi-off')}</div><h2 id="sheetTitle">لا يوجد اتصال بالإنترنت</h2><p>لم يُخصم أي مبلغ. تأكد من الاتصال، ثم حاول مرة أخرى.</p><button class="btn primary" type="button" id="netRetry">إعادة المحاولة</button><button class="btn ghost" type="button" data-sheet="close">إغلاق</button>`); }
 $('#sheetWrap').addEventListener('click', e => { if (!e.target.closest('#netRetry')) return; if (net.off) toast('ما زال الاتصال غير متوفر.'); else { closeSheet(); toast('تم الاتصال.'); } });
-$('#netToggle').addEventListener('click', e => { net.off = !net.off; e.target.textContent = net.off ? '📵 Offline' : '📶 Online'; e.target.setAttribute('aria-pressed', net.off); if (net.off && current === screens.home) noInternet(); });
+$('#netToggle').addEventListener('click', () => setNet(!net.off));
 // hide or show the sender's name on the receipt before sharing or saving
 $('#sheetWrap').addEventListener('change', e => {
   if (e.target.id !== 'rcName') return;
@@ -1247,7 +1327,7 @@ for (const ev of ['focusin', 'pointerdown']) document.addEventListener(ev, e => 
 function suggest(inp) {
   $('.suggest')?.remove(); const q = inp.value.replace(/\D/g, ''); if (!q) return;
   const hits = FAVS.filter(p => p[1].replace(/\D/g, '').startsWith(q)); if (!hits.length) return;
-  inp.closest('.f').insertAdjacentHTML('beforeend', `<div class="suggest">${hits.map(p => `<button type="button" data-sug="${p[1]}"><b>${p[0]}</b><span dir="ltr">${p[1]}</span></button>`).join('')}</div>`);
+  inp.closest('.f').insertAdjacentHTML('beforeend', `<div class="suggest">${hits.map(p => `<button type="button" data-sug="${p[1]}"><b>${esc(p[0])}</b><span dir="ltr">${p[1]}</span></button>`).join('')}</div>`);
 }
 
 /* amount in words under the amount field (from the developer build): cuts typing mistakes */
@@ -1547,7 +1627,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   const sync = async () => {
     if (tone !== device.dataset.theme) { const now = tone = device.dataset.theme; const l = await draw(); if (now !== tone) return; icons = l; }
     if (!icons) return;
-    const under = wraps.some(w => !w.hidden) || device.matches('.locked, .veil'), off = tabbar.classList.contains('tb-off'), scan = $('.scan', tabbar);
+    const under = wraps.some(w => !w.hidden) || !!$('.sheet-out') || device.matches('.locked, .veil, .swiping'), off = tabbar.matches('.tb-off, .kb-off'), scan = $('.scan', tabbar);
     const msg = { show: under ? 'under' : off ? 'off' : 'on', at: Object.values(TABS).findIndex(s => $(s, tabbar).hasAttribute('aria-current')), dark: tone === 'dark', rtl: getComputedStyle(device).direction === 'rtl', small: tabbar.classList.contains('tb-min') && getComputedStyle(tabbar).transform !== 'none',
       bar: box(tabbar), pay: box(scan, tabbar.offsetLeft, tabbar.offsetTop), names: [...Object.values(TABS), '.scan'].map(s => $(s, tabbar).getAttribute('aria-label')), icons };
     const key = JSON.stringify(msg); if (key === sent) return; sent = key; native.postMessage(msg);
@@ -1556,7 +1636,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   window.nativeTab = i => (i < 0 ? $('.scan', tabbar) : $(Object.values(TABS)[i], tabbar)).click();
   const seen = new MutationObserver(sync); seen.observe(device, { attributes: true, attributeFilter: ['class', 'dir', 'data-theme'] });
   seen.observe(tabbar, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-current', 'aria-label'] }); wraps.forEach(w => seen.observe(w, { attributes: true, attributeFilter: ['hidden'] }));
-  addEventListener('resize', sync); sync();
+  addEventListener('resize', sync); device.addEventListener('sheetgone', sync); sync();
 })();
 
 /* Every other glass control on iPhone, iOS 26 and later (user 23-12): Apple's own glass buttons and switch over the page (capacitor/ios-glass.sh, SabaGlass).
@@ -1605,7 +1685,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   };
   const sync = () => {
     queued = 0; const now = performance.now(), typing = document.activeElement?.matches('input:not([type=checkbox]), textarea') && visualViewport.height < screen.height - 150 /* the keyboard is up, the page may be pushed */, items = [];
-    const want = new Set(typing || document.hidden || device.matches('.locked, .veil') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current));
+    const want = new Set(typing || window.loader?.on || document.hidden || device.matches('.locked, .veil, .swiping') || $('.sheet-out') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current));
     for (const e of live.keys()) if (!want.has(e)) { e.classList.remove('ng'); live.delete(e); }
     for (const e of want) {
       const r = e.getBoundingClientRect(), css = getComputedStyle(e), sc = scroller(e), box = [r.x, r.y + (sc?.scrollTop || 0), r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { box: null, since: 0, on: 0, key: '', img: null }; live.set(e, s);
@@ -1687,7 +1767,7 @@ const pEnd = () => { if (pY == null) return; pY = null;
   if (pull > 4) { const eat = ev => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true)); }
   if (pull < 64) return setPull(0);
   pBusy = true; setPull(64); ptr.classList.add('loading');
-  pTimer = setTimeout(pDone, 1900); /* one gust (1.6 s + front delay), then settle */ };
+  if (!net.off) loadList(); pTimer = setTimeout(() => { pDone(); toast(net.off ? 'لا يوجد اتصال. الرصيد من آخر تحديث.' : demo.srv === 'none' ? 'تعذر التحديث. الرصيد من آخر تحديث.' : 'آخر تحديث: الآن'); }, listMs(2400)); /* one full wave; the real app ends when the server answers */ };
 let pTimer = null;
 function pDone() { clearTimeout(pTimer); ptr.classList.remove('loading'); setPull(0); pBusy = false; }
 hs.addEventListener('scroll', () => { if (pBusy && hs.scrollTop > 2) pDone(); }, { passive: true }); // scrolling hides the loader and puts the page back
@@ -1727,7 +1807,7 @@ const LOCK = { idle: 120000, warn: 20000, away: 60000 };
 const lock = {
   v: '', last: Date.now(), left: 0, warned: false, timer: null,
   get on() { return !$('#lockWrap').hidden; },
-  show(here, bio = localStorage.getItem('sw-q-bio') !== '0') { // here: the customer is in front of the phone. bio: always first, unless the customer turned it off (user 23-12)
+  show(here, bio = quick.on('bio') && !bioStale()) { // here: the customer is in front of the phone. bio: only for those who turned it on (user 23-12, version 5)
     if (this.on || !flow.in) return;
     stack.cover(true); this.calm(); $('#toast').classList.remove('show'); document.activeElement?.blur();
     $('#lockBio').innerHTML = BIO.art; $('#lockBio').setAttribute('aria-label', BIO.login);
@@ -1740,9 +1820,9 @@ const lock = {
     $('#lockBio').classList.remove('done'); $('#lockHint').textContent = BIO.scanning; },
   scan(touch) { // iPhone: Face ID needs only the person in front of it; Android: the tap on the icon stands in for the finger
     if (!this.on || $('#lockWrap').dataset.mode !== 'bio' || this.timer || (BIO !== BIO_SET.ios && !touch)) return;
-    this.timer = setTimeout(() => { $('#lockBio').classList.add('done'); $('#lockHint').textContent = 'تم التحقق'; this.timer = setTimeout(() => this.open(), 550); }, touch ? 350 : 3000); // shortcut: the real app waits for the OS prompt's result, not a timer
+    this.timer = setTimeout(() => { if (demo.bio === 'fail') { buzz(false); this.mode('pin'); $('#lockErr').hidden = true; return toast(BIO.failed); } $('#lockBio').classList.add('done'); $('#lockHint').textContent = 'تم التحقق'; this.timer = setTimeout(() => this.open(), 550); }, touch ? 350 : 3000); // shortcut: the real app waits for the OS prompt's result, not a timer
   },
-  open() { clearTimeout(this.timer); this.timer = null; $('#lockWrap').hidden = true; device.classList.remove('locked', 'veil'); [...device.children].forEach(e => { e.inert = false; }); this.calm(); },
+  open() { clearTimeout(this.timer); this.timer = null; slideOut($('#lockWrap')); $('#lockWrap').hidden = true; device.classList.remove('locked', 'veil'); [...device.children].forEach(e => { e.inert = false; }); this.calm(); },
   calm() { this.last = Date.now(); if (this.warned) { this.warned = false; $('#toast').classList.remove('show'); } },
   key(k) {
     if (k === 'bio') { this.mode('bio'); return this.scan(true); }
@@ -1777,9 +1857,9 @@ document.addEventListener('visibilitychange', () => {
   if (flow.in && !lock.on && Date.now() - lock.left >= LOCK.away) lock.show(true); else if (lock.on) lock.scan(); else lock.calm();
 });
 $('#lockBio').addEventListener('click', () => lock.scan(true));
-$$('.tries-forgot').forEach(b => b.addEventListener('click', () => { if (lock.on) lock.open(); flow.in = false; go('forgot'); }));
+$$('.tries-forgot').forEach(b => b.addEventListener('click', () => { if (lock.on) lock.open(); dropSession(); go('forgot'); }));
 $('#lockUsePin').addEventListener('click', () => lock.mode('pin'));
-$('#lockOut').addEventListener('click', () => { lock.open(); flow.after = null; closeSheet(); signinReturning(); });
+$('#lockOut').addEventListener('click', () => { lock.open(); dropSession(); signinReturning(); });
 $('#testLock').addEventListener('click', () => { // review bar: the time-out in 4 seconds instead of 2 min 20 s; signs the sample customer in first if needed
   if (lock.on) return;
   if (!flow.in) { flow.after = null; closeSheet(); setMode('login'); go('home'); }
@@ -1806,17 +1886,86 @@ document.addEventListener('input', e => {
 // balance under the account field, for the account now chosen
 function showBal() {
   const on = $('#fBal').getAttribute('aria-pressed') === 'true';
-  $('#fBalTxt').innerHTML = 'الرصيد: <bdi dir="ltr">' + (on ? ($('#fFrom').value === 'USD' ? '185.40 USD' : '24,750 DJF') : DOTS) + '</bdi>';
+  $('#fBalTxt').innerHTML = 'الرصيد: <bdi dir="ltr">' + (on ? ($('#fFrom').value === 'USD' ? BAL.USD.toFixed(2) + ' USD' : fmt(BAL.DJF) + ' DJF') : DOTS) + '</bdi>';
 }
 // Android back button: needs @capacitor/app in the native project; does nothing in the browser
 function androidBack() {
   if (lock.on) return Capacitor.Plugins.App.minimizeApp();
+  if (loader.on) return; // waiting for the server: back does nothing
   if (!$('#tour').hidden) return tour.end();
   if (!$('#sheetWrap').hidden) return $('#rcBack') ? $('#rcBack').click() : closeSheet();
-  const b = $$('button.back', current).find(x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
-  b ? b.click() : Capacitor.Plugins.App.minimizeApp();
+  const b = backBtn(); b ? b.click() : Capacitor.Plugins.App.minimizeApp();
 }
+const backBtn = () => $$('button.back', current).find(x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
 window.Capacitor?.Plugins?.App?.addListener('backButton', androidBack);
+
+/* iPhone: swipe from the screen's edge to go back (user 23-12). The right edge in Arabic, the left one in French and English. The page follows the finger over the
+   page it returns to; let go early and it returns to its place. It ends in a press on the page's own back button, so both always do the same. Android's swipe is the system's (androidBack) */
+(() => {
+  const EDGE = 26; let s = null;
+  // the page the back button leads to; none when it only steps back inside the same page
+  const target = b => screens[b.dataset.go ? (b.dataset.go === 'home' && flow.guest ? 'signin' : b.dataset.go)
+    : { formBack: 'home', brBack: 'store', forgotBack: quick.on('pin') ? 'unlock' : 'signin', otpBack: flow.mode === 'unfreeze' ? 'home' : flow.mode === 'change' ? 'profile' : flow.mode === 'reset' ? 'forgot' : 'signin', regBack: reg.step > 1 ? '' : 'signin' }[b.id]];
+  const start = (x, y, t) => {
+    if (s || BIO !== BIO_SET.ios || lock.on || loader.on || !$('#tour').hidden) return;
+    const r = device.getBoundingClientRect(), from = dirX() < 0 ? r.right - x : x - r.left; if (from < 0 || from > EDGE * r.width / device.offsetWidth) return;
+    if (flow.sending) return; const sheetUp = !$('#sheetWrap').hidden, b = sheetUp ? null : backBtn(); if (!sheetUp && !b) return;
+    s = { x, y, t, b, k: r.width / device.offsetWidth, page: current, under: b && target(b), on: false, d: 0, v: 0 };
+  };
+  const put = (d, w = s.page.offsetWidth) => { const g = dirX(); if (!s.under) return; s.page.style.transform = `translateX(${g * d}px)`; s.under.style.transform = `translateX(${g * -.25 * (w - d)}px)`; };
+  const move = (x, y, t, e) => {
+    if (!s) return; const d = (x - s.x) * dirX() / s.k, up = Math.abs(y - s.y) / s.k;
+    if (!s.on) {
+      if (up > 10 && up > d) { s = null; return; } if (d < 8) return;
+      s.on = true; document.activeElement?.blur(); if (s.under) { device.classList.add('swiping'); s.page.classList.add('sw-top'); s.under.classList.add('sw-under'); }
+    }
+    e.preventDefault(); e.stopPropagation(); s.v = (d - s.d) / Math.max(1, t - s.t); s.t = t; s.d = Math.max(0, d); put(s.d);
+  };
+  const end = cancel => {
+    if (!s) return; const q = s, w = q.page.offsetWidth, go = q.on && !cancel && (q.v > .5 || (q.d > w / 2 && q.v > -.2));
+    const act = () => !go ? 0 : q.b ? q.b.click() : $('#rcBack') ? $('#rcBack').click() : closeSheet();
+    if (!q.on || !q.under) { s = null; return act(); }
+    device.classList.add('sw-rest'); put(go ? w : 0);
+    setTimeout(() => { // the pages are in place: the real change happens without a second motion
+      device.classList.add('sw-still'); act();
+      for (const p of [q.page, q.under]) { p.style.transform = ''; p.classList.remove('sw-top', 'sw-under', 'leaving'); }
+      device.classList.remove('swiping', 'sw-rest'); s = null; device.offsetWidth; device.classList.remove('sw-still');
+    }, 240);
+  };
+  const free = f => (...a) => { if (!device.classList.contains('sw-rest')) f(...a); };
+  const T = { capture: true, passive: false }, one = f => free(e => f(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp, e));
+  device.addEventListener('touchstart', free(e => e.touches.length > 1 ? end(true) : start(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp)), { capture: true, passive: true });
+  device.addEventListener('touchmove', one(move), T); device.addEventListener('touchend', free(() => end())); device.addEventListener('touchcancel', free(() => end(true)));
+  let mouse = false; // the same with a mouse, for the browser preview
+  device.addEventListener('mousedown', free(e => { mouse = true; start(e.clientX, e.clientY, e.timeStamp); }), true);
+  addEventListener('mousemove', free(e => { if (mouse) move(e.clientX, e.clientY, e.timeStamp, e); }), T); addEventListener('mouseup', free(() => { if (mouse) { mouse = false; end(); } }));
+})();
+
+/* The keyboard (user 23-12): the app ends where the keyboard starts, so the button sits right above it; the page itself never moves, only what is inside it.
+   The phone may send the height as it starts to move (kbInset); otherwise it is read from the visible area */
+(() => {
+  if (!document.documentElement.classList.contains('app')) return;
+  const vv = visualViewport, fields = 'input:not([type=checkbox], [type=file], [type=date]), textarea'; let sent = null, full = innerHeight, wide = innerWidth, on = false;
+  // the field in use is whole, with its error, between the title and the button
+  const reveal = () => {
+    const e = document.activeElement; if (!on || !e?.matches(fields)) return;
+    let sc = e.parentElement; while (sc && sc !== device && !(/auto|scroll/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight + 1)) sc = sc.parentElement; if (!sc || sc === device) return;
+    const f = (e.closest('.f, .fx-side, .a-phone, .f-box') || e).getBoundingClientRect(), r = sc.getBoundingClientRect(), bar = $(':scope > .bar', sc), btn = $$('.btn.primary, .lg-act', sc).find(x => getComputedStyle(x).position === 'sticky');
+    const top = Math.max(r.top, bar ? bar.getBoundingClientRect().bottom - 20 : 0) + 8, end = Math.min(r.bottom, btn ? btn.getBoundingClientRect().top : 1e5) - 12;
+    if (f.bottom > end) sc.scrollTop += Math.min(f.bottom - end, f.top - top); else if (f.top < top) sc.scrollTop -= top - f.top;
+  };
+  const sync = () => {
+    if (innerWidth !== wide) { wide = innerWidth; full = innerHeight; } full = Math.max(full, innerHeight);
+    const over = Math.round(sent ?? innerHeight - vv.height * vv.scale), kb = over > 120 ? over : 0, was = on; on = kb > 0 || (full - innerHeight > 120 && !!document.activeElement?.matches(fields)); // the second case: the phone made the page itself shorter
+    document.documentElement.style.setProperty('--kb', kb + 'px'); device.classList.toggle('kb', on); tabbar.classList.toggle('kb-off', on);
+    if (on) { setTimeout(reveal, was ? 0 : 270); if (!was && current === screens.chat) setTimeout(() => { $('#msgs').scrollTop = 1e6; }, 270); }
+  };
+  window.kbInset = px => { sent = px; sync(); };
+  const still = () => { if (scrollX || scrollY || vv.offsetTop) scrollTo(0, 0); }; // the phone tries to push the whole page up: it goes straight back
+  vv.addEventListener('resize', () => { sync(); still(); }); vv.addEventListener('scroll', still); addEventListener('scroll', still); addEventListener('resize', sync);
+  document.addEventListener('focusin', () => setTimeout(() => { still(); reveal(); }, 30)); document.addEventListener('input', () => requestAnimationFrame(reveal));
+  document.addEventListener('click', e => { if (on && !e.target.closest('input, textarea, select, label, button, a')) document.activeElement?.blur(); }); // a tap beside the field closes it
+})();
 
 /* Review page only: devices by use, StatCounter Djibouti (Samsung, Xiaomi, Apple) and Counterpoint 2026. [name, os, width, height, three buttons], sizes in dp / pt.
    Newest models checked 23-12-2026. Android sizes = the panel at its usual density (1.5K panels: pixels / 3); a customer's "screen zoom" setting changes them */

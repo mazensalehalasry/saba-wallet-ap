@@ -20,6 +20,9 @@
   </label>
   <button id="themeToggle" type="button" aria-pressed="false">🌙 Dark</button>
   <button id="netToggle" type="button" aria-pressed="false">📶 Online</button>
+  <label>Next payment <select id="demoPay"><option value="ok">Succeeds</option><option value="failed">Fails</option><option value="pending">No answer</option><option value="service">Service down</option><option value="limit">Over the limit</option></select></label>
+  <label>Face ID / finger <select id="demoBio"><option value="ok">Works</option><option value="fail">Not recognised</option><option value="none">None on the phone</option><option value="new">New one added</option></select></label>
+  <label>Server <select id="demoSrv"><option value="ok">Normal</option><option value="slow">Slow</option><option value="none">No answer</option></select></label>
   <button id="osToggle" type="button">📱 Android</button>
   <button id="reopen" type="button" title="Close and open the app again, same customer">↻ Reopen app</button>
   <button id="restart" type="button" title="Forget everything and start as a new customer">✕ New customer</button>
@@ -94,7 +97,7 @@
     </div>
     <footer class="a-foot">
       <p class="a-switch"><span id="switchTxt">ليس لديك حساب؟</span> <button class="link" type="button" id="switchMode">افتح حساباً</button></p>
-      <div class="lg-help"><button type="button" id="loginPlaces" aria-label="الفروع والصرافات"><svg class="i"><use href="assets/icons.svg#map-pin"/></svg></button><a href="tel:6666" id="loginCall" aria-label="اتصل بالدعم"><svg class="i"><use href="assets/icons.svg#phone"/></svg></a></div>
+      <div class="lg-help"><button type="button" id="loginPlaces" aria-label="الفروع والصرافات"><svg class="i"><use href="assets/icons.svg#map-pin"/></svg></button><button type="button" id="loginStop" aria-label="إيقاف المحفظة"><svg class="i"><use href="assets/icons.svg#lock"/></svg></button><a href="tel:6666" id="loginCall" aria-label="اتصل بالدعم"><svg class="i"><use href="assets/icons.svg#phone"/></svg></a></div>
       <p class="fine">بالمتابعة، أنت توافق على <a href="#" data-legal="شروط الاستخدام">الشروط</a> و<a href="#" data-legal="سياسة الخصوصية">الخصوصية</a>.</p>
     </footer>
   </section>
@@ -105,7 +108,9 @@
     <div class="a-body">
       <h1 class="a-h">رمز التأكيد</h1>
       <p class="a-p">أدخل الرمز المرسل إلى <b id="otpPhone" dir="ltr">+253 77 •• •• 12</b></p>
-      <div class="otp" id="otpBoxes" aria-label="الرمز" dir="ltr"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="otp" id="otpBoxes" aria-label="الرمز" dir="ltr"><span></span><span></span><span></span><span></span><span></span><span></span><input id="otpIn" inputmode="numeric" autocomplete="one-time-code" aria-label="رمز التأكيد"></div>
+      <p class="msg error" id="otpErr" role="alert" hidden><svg class="i"><use href="assets/icons.svg#error"/></svg><span></span></p>
+      <button class="link sm otp-ch" type="button" id="otpChange">تغيير الرقم</button>
       <p class="helper" id="otpTimer">إعادة الإرسال بعد 0:45</p>
     </div>
     <footer class="a-foot"><div class="keypad" data-target="otp"></div></footer>
@@ -113,7 +118,7 @@
 
   <!-- 5. Create PIN -->
   <section class="screen a form" data-screen="pin" data-name="PIN">
-    <header class="a-top"></header>
+    <header class="a-top"><button class="back" type="button" id="pinBack" aria-label="رجوع" hidden><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button></header>
     <div class="a-body">
       <h1 class="a-h" id="pinTitle">أنشئ رمزك السري</h1>
       <p class="a-p" id="pinSub">4 أرقام تستخدمها لفتح التطبيق وتأكيد عملياتك.</p>
@@ -183,6 +188,11 @@
         <div class="f" data-f="ref"><label for="rRef">رمز الإحالة <em>(اختياري)</em></label><div class="f-box"><svg class="i"><use href="assets/icons.svg#gift"/></svg><input id="rRef" autocomplete="off" placeholder=" "></div></div>
         <div class="f" data-f="terms"><label class="check"><input type="checkbox" id="rTerms"><span class="box"><svg class="i"><use href="assets/icons.svg#check"/></svg></span><span>أوافق على <a href="#" data-legal="شروط الاستخدام">شروط الاستخدام</a> و<a href="#" data-legal="سياسة الخصوصية">سياسة الخصوصية</a>.</span></label><p class="f-err"><svg class="i"><use href="assets/icons.svg#error"/></svg><span>يجب الموافقة على الشروط للمتابعة.</span></p></div>
       </div>
+      <div class="reg-step" data-step="4" hidden>
+        <h1 class="a-h">راجع بياناتك</h1>
+        <p class="a-p">تأكد منها قبل الإرسال.</p>
+        <div id="regReview"></div>
+      </div>
     </div>
     <footer class="a-foot"><button class="btn primary" type="button" id="regNext">متابعة</button></footer>
   </section>
@@ -216,6 +226,7 @@
       </div>
     </div>
     <div class="home-hero">
+      <button class="frozen-bar" type="button" id="frozenBar" hidden><svg class="i"><use href="assets/icons.svg#lock"/></svg><span>محفظتك موقوفة</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
 
       <div class="stack" id="stack" aria-label="الحسابات. اسحب للأعلى للتبديل بين الحسابات." tabindex="0">
         <div class="card" data-cur="DJF">
@@ -323,24 +334,32 @@
     <div class="rows">
       <button class="row" type="button" id="changePin"><svg class="i"><use href="assets/icons.svg#lock"/></svg><span>تغيير الرمز السري</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
       <button class="row" type="button" id="trustedDevice"><svg class="i"><use href="assets/icons.svg#device"/></svg><span>تغيير الجهاز المعتمد</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
-      <label class="row" data-bio="login"><svg class="i"><use href="assets/icons.svg#fingerprint"/></svg><span>الدخول بالبصمة</span><input type="checkbox" class="switch" id="setBio"></label>
+      <label class="row" data-bio="name"><svg class="i"><use href="assets/icons.svg#fingerprint"/></svg><span>البصمة</span><input type="checkbox" class="switch" id="setBio"></label>
+      <label class="row bio-sub" hidden><span>للدخول</span><input type="checkbox" class="switch" id="bioLogin"></label>
+      <label class="row bio-sub" hidden><span>لتأكيد العمليات</span><input type="checkbox" class="switch" id="bioConfirm"></label>
       <label class="row"><svg class="i"><use href="assets/icons.svg#key"/></svg><span>الدخول بالرمز السري فقط</span><input type="checkbox" class="switch" id="setPin"></label>
-      <label class="row" data-bio="auto"><svg class="i"><use href="assets/icons.svg#face-id"/></svg><span>إظهار البصمة تلقائياً</span><input type="checkbox" class="switch" checked></label>
-      <label class="row" data-bio="confirm"><svg class="i"><use href="assets/icons.svg#shield-check"/></svg><span>تأكيد العمليات بالبصمة</span><input type="checkbox" class="switch" id="bioConfirm" checked></label>
+      <button class="row" type="button" id="devicesRow"><svg class="i"><use href="assets/icons.svg#device"/></svg><span>الأجهزة المسجلة</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="limitsRow"><svg class="i"><use href="assets/icons.svg#statement"/></svg><span>حدودي</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="freezeRow"><svg class="i"><use href="assets/icons.svg#lock"/></svg><span>إيقاف المحفظة مؤقتاً</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
     </div>
     <h3 class="grp">إعدادات إضافية</h3>
     <div class="rows">
       <button class="row" type="button" id="langRow"><svg class="i"><use href="assets/icons.svg#language"/></svg><span>اللغة</span><em>العربية</em><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
       <button class="row" type="button" id="themeRow"><svg class="i"><use href="assets/icons.svg#theme"/></svg><span>المظهر</span><em id="themeVal">نهاري</em><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="ntfRow"><svg class="i"><use href="assets/icons.svg#bell"/></svg><span>الإشعارات</span><em id="ntfVal"></em><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <button class="row" type="button" id="sizeRow"><svg class="i"><use href="assets/icons.svg#edit"/></svg><span>حجم الخط</span><em id="sizeVal"></em><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
+      <label class="row"><svg class="i"><use href="assets/icons.svg#bell"/></svg><span>صوت واهتزاز العمليات</span><input type="checkbox" class="switch" id="setFx"></label>
       <button class="row" type="button" id="updateRow"><svg class="i"><use href="assets/icons.svg#update"/></svg><span>تحديث التطبيق</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
     </div>
     <h3 class="grp">حول التطبيق</h3>
     <div class="rows">
+      <button class="row" type="button" id="tourRow"><svg class="i"><use href="assets/icons.svg#apps"/></svg><span>أعد جولة التعريف</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
       <button class="row" type="button" id="aboutRow"><svg class="i"><use href="assets/icons.svg#info"/></svg><span>حول التطبيق</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
       <button class="row" type="button" id="socialRow"><svg class="i"><use href="assets/icons.svg#chat"/></svg><span>مواقع التواصل</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
       <button class="row" type="button" id="shareRow"><svg class="i"><use href="assets/icons.svg#share"/></svg><span>مشاركة التطبيق</span><svg class="i go"><use href="assets/icons.svg#chevron-left"/></svg></button>
     </div>
     <div class="rows"><button class="row danger-row" type="button" id="logout"><svg class="i"><use href="assets/icons.svg#logout"/></svg><span>تسجيل الخروج</span></button></div>
+    <button class="link center del-row" type="button" id="deleteRow">حذف الحساب</button>
   </section>
 
   <!-- 12. Scan QR -->
@@ -416,13 +435,14 @@
   <!-- 14. Support chat -->
   <section class="screen chat-screen" data-screen="chat" data-name="Support chat">
     <div class="bar"><button class="back" type="button" data-go="home" aria-label="رجوع"><svg class="i"><use href="assets/icons.svg#chevron-left"/></svg></button>
-      <div class="agent"><span class="avatar sm" aria-hidden="true"><svg class="i"><use href="assets/icons.svg#support"/></svg></span><div><b>خدمة العملاء</b><small>متصل الآن</small></div></div>
+      <div class="agent"><span class="avatar sm" aria-hidden="true"><svg class="i"><use href="assets/icons.svg#support"/></svg></span><div><b>خدمة العملاء</b><small>الرد في أوقات عمل البنك</small></div></div>
       <span class="bar-end"><a class="icon-btn sm" id="chatWa" href="https://wa.me/25377031111" target="_blank" rel="noopener" aria-label="واتساب"><svg class="i"><use href="assets/icons.svg#soc-whatsapp"/></svg></a><a class="icon-btn sm" id="chatCall" href="tel:6666" aria-label="اتصال"><svg class="i"><use href="assets/icons.svg#phone"/></svg></a></span></div>
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="chips" id="chips"></div>
     <form class="composer" id="composer" autocomplete="off"><input id="chatIn" placeholder="اكتب رسالتك…" aria-label="رسالتك"><button class="send" type="submit" aria-label="إرسال"><svg class="i"><use href="assets/icons.svg#send"/></svg></button></form>
   </section>
 
+  <div class="net-bar" id="netBar" role="status" hidden><svg class="i"><use href="assets/icons.svg#wifi-off"/></svg><span>لا يوجد اتصال. الرصيد من آخر تحديث.</span></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <!-- first visit: a short tour of the home page -->
   <div class="tour" id="tour" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourText" hidden>
@@ -450,5 +470,6 @@
 <script src="i18n.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
+<script src="v5.js"></script>
 </body>
 </html>

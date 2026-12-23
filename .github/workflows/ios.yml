@@ -1,4 +1,4 @@
-# Unsigned iOS build of Prototype-v4 (capacitor/www). Sign and install with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
+# Unsigned iOS build of Prototype-v5 (capacitor/www). Sign and install with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
 name: Build iOS (unsigned)
 on:
   workflow_dispatch:

@@ -5,7 +5,7 @@ APP_ID=com.sabaafrican.prototype.wallet
 cat >> ios/App/App/public/index.html <<'HTML'
 <script>
 setTimeout(() => {
-  clearTimeout(splashTimer); localStorage.setItem('sw-tour', '1'); go('signin');
+  clearTimeout(splashTimer); ['sw-tour', 'sw-asked', 'sw-ntf-asked'].forEach(k => localStorage.setItem(k, '1')); go('signin');
   setTimeout(() => {
     const fx = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).getPropertyValue('-apple-visual-effect') : 'missing'; };
     console.log('GLASSTEST supports=' + CSS.supports('-apple-visual-effect', '-apple-system-glass-material') + ' os=' + document.querySelector('#device').dataset.os + ' login=' + fx('.glass-actions button') + ' tabbar=' + fx('.tabbar') + ' ' + navigator.userAgent);

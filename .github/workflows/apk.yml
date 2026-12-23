@@ -1,4 +1,4 @@
-# Android APK = Prototype-v3 itself (capacitor/www) inside a native shell, so the phone shows exactly the prototype.
+# Android APK = Prototype-v5 itself (capacitor/www) inside a native shell, so the phone shows exactly the prototype.
 name: Build APK
 on:
   workflow_dispatch:
