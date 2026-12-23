@@ -1,12 +1,13 @@
 // CI only: on an Android 15 emulator, checks that the page ends exactly above the three buttons, and uses the full screen with gestures.
 import { execSync } from 'node:child_process';
-const APP = 'com.sabaafrican.prototype.wallet', sh = c => execSync(c, { encoding: 'utf8' }).trim(), wait = ms => new Promise(r => setTimeout(r, ms));
+const APP = 'com.sabaafrican.prototype.wallet', sh = c => execSync(c, { encoding: 'utf8', timeout: 60e3 }).trim(), wait = ms => new Promise(r => setTimeout(r, ms));
 async function page(expression) {
   const pid = sh(`adb shell pidof ${APP}`); sh(`adb forward tcp:9222 localabstract:webview_devtools_remote_${pid}`);
   const [t] = await (await fetch('http://127.0.0.1:9222/json')).json(), ws = new WebSocket(t.webSocketDebuggerUrl);
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  const late = setTimeout(() => { throw new Error('the page did not answer in 60 s'); }, 60e3);
   const r = await new Promise(ok => { ws.onmessage = m => ok(JSON.parse(m.data)); ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } })); });
-  ws.close(); return r.result.result.value;
+  clearTimeout(late); ws.close(); return r.result.result.value;
 }
 let bad = 0;
 process.on('uncaughtException', e => { // say why in the summary, not only in the log

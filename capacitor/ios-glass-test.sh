@@ -15,9 +15,10 @@ setTimeout(() => {
 </script>
 HTML
 # the shape of the glass (23-12): prints every glass view with the safe area it sees, once as shipped and once with the fix taken out, to prove the fix is what keeps it whole
-sed -i '' 's|^        return view$|        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.glassReport(0) }; return view|; s|guard let w = view.window?.safeAreaInsets else { return }|guard !glassRaw, let w = view.window?.safeAreaInsets else { return }|' ios/App/App/AppDelegate.swift
+sed -i '' 's|^        return view$|        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if #available(iOS 26.0, *) { self.glassReport(0) } }; return view|; s|guard let w = view.window?.safeAreaInsets else { return }|guard !glassRaw, let w = view.window?.safeAreaInsets else { return }|' ios/App/App/AppDelegate.swift
 cat >> ios/App/App/AppDelegate.swift <<'SWIFT'
 var glassRaw = false
+@available(iOS 26.0, *)
 extension SabaViewController {
     func glassReport(_ n: Int) {
         var out: [String] = [], bad = 0

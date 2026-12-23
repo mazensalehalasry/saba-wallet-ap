@@ -38,13 +38,16 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { name: saba-wallet-apk }
       - name: Test on the emulator
+        timeout-minutes: 20 # it hung for hours without a word (23-12): every step below has its own limit too
         run: |
           sudo chmod 666 /dev/kvm; export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME; export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin
           IMG='system-images;android-35;google_apis;x86_64'
-          yes | sdkmanager --install "$IMG" emulator platform-tools > /dev/null; echo no | avdmanager create avd -n t -k "$IMG" -d pixel_7
+          yes | timeout 300 sdkmanager --install "$IMG" emulator platform-tools > /dev/null; echo no | avdmanager create avd -n t -k "$IMG" -d pixel_7
           emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emu.txt 2>&1 &
           timeout 400 sh -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { echo "::error title=emulator::$(tail -c 1500 emu.txt | tr '\n' ' ')"; exit 1; }
-          sleep 15; adb install -r app-debug.apk && node capacitor/android-nav-test.mjs
+          sleep 15; echo "::notice title=emulator::ready after ${SECONDS}s"
+          timeout 180 adb install -r app-debug.apk > inst.txt 2>&1 || { echo "::error title=install::$(tail -c 1500 inst.txt | tr '\n' ' ')"; exit 1; }
+          timeout 420 node capacitor/android-nav-test.mjs || { c=$?; [ $c != 124 ] || echo "::error title=nav test::no answer in 7 minutes"; exit $c; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: nav-screenshots, path: nav-*.png, if-no-files-found: ignore }
