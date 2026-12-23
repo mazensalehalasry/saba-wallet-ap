@@ -1836,4 +1836,4 @@ html.app.dev-on .statusbar > * { visibility: visible; }
 /* iPhone with Apple's own tab bar (user 23-12): the four tabs in one bar and Saba Pay as a round button beside it. Ours is the plan under Apple's: same places, seen only behind a sheet, the tour or the lock */
 #device.nt .tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; margin-inline-end: 72px; }
 #device.nt .tabbar .scan { position: absolute; inset-inline-end: -72px; top: 0; width: 62px !important; height: 62px !important; border-radius: 31px !important; }
-#device.nt .tabbar.tb-plan { visibility: hidden; }
+#device.nt .tabbar.tb-plan { visibility: hidden; -apple-visual-effect: none !important; } /* WebKit keeps drawing the glass of a hidden element */

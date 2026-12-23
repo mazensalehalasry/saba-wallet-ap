@@ -93,7 +93,7 @@ final class SabaTabs: UIView, UITabBarDelegate, WKScriptMessageHandler {
             bar.layoutIfNeeded()
             guard let g = glass(in: bar) else { return }
             let f = g.convert(g.bounds, to: self)
-            bar.frame = CGRect(x: bar.frame.minX - f.minX, y: bar.frame.minY + bounds.height - f.maxY, width: bar.frame.width + bounds.width - f.width, height: bar.frame.height)
+            bar.frame = CGRect(x: bar.frame.minX - f.minX, y: bar.frame.minY + bounds.height - f.maxY, width: bar.frame.width + bounds.width - f.width, height: bar.frame.height + bounds.height - f.height)
         }
     }
     func glass(in v: UIView) -> UIView? {

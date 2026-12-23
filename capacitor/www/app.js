@@ -1536,15 +1536,16 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   const draw = async () => { // the brand's two-colour icons from icons.svg, as pictures in the colours the page uses now
     const doc = new DOMParser().parseFromString(await (await fetch('assets/icons.svg')).text(), 'image/svg+xml');
     return Promise.all(Object.values(TABS).map(async s => {
-      const svg = $('svg', $(s, tabbar)), css = getComputedStyle(svg), g = doc.getElementById($('use', svg).getAttribute('href').split('#')[1]);
+      const svg = $('svg', $(s, tabbar)); svg.style.transition = 'none'; /* the final colour, not one on the way there */ const css = getComputedStyle(svg), color = css.color, accent = css.getPropertyValue('--icon-accent').trim() || color; svg.style.transition = '';
+      const g = doc.getElementById($('use', svg).getAttribute('href').split('#')[1]);
       const src = `<svg xmlns="http://www.w3.org/2000/svg" width="78" height="78" ${[...g.attributes].filter(a => a.name !== 'id' && a.name !== 'xmlns').map(a => `${a.name}="${a.value}"`).join(' ')}>${g.innerHTML}</svg>`
-        .replace(/var\(--icon-accent, ?currentColor\)/g, css.getPropertyValue('--icon-accent').trim() || css.color).replace(/currentColor/g, css.color);
+        .replace(/var\(--icon-accent, ?currentColor\)/g, accent).replace(/currentColor/g, color);
       const img = new Image(); img.src = 'data:image/svg+xml,' + encodeURIComponent(src); await img.decode();
       const c = Object.assign(document.createElement('canvas'), { width: 78, height: 78 }); c.getContext('2d').drawImage(img, 0, 0, 78, 78); return c.toDataURL().split(',')[1];
     }));
   };
   const sync = async () => {
-    if (tone !== device.dataset.theme) { const now = tone = device.dataset.theme; await new Promise(r => setTimeout(r, 450)); /* the icons fade to their new colour */ const l = await draw(); if (now !== tone) return; icons = l; }
+    if (tone !== device.dataset.theme) { const now = tone = device.dataset.theme; const l = await draw(); if (now !== tone) return; icons = l; }
     if (!icons) return;
     const under = wraps.some(w => !w.hidden) || device.matches('.locked, .veil'), off = tabbar.classList.contains('tb-off'), scan = $('.scan', tabbar);
     const msg = { show: under ? 'under' : off ? 'off' : 'on', at: Object.values(TABS).findIndex(s => $(s, tabbar).hasAttribute('aria-current')), dark: tone === 'dark', rtl: getComputedStyle(device).direction === 'rtl', small: tabbar.classList.contains('tb-min') && getComputedStyle(tabbar).transform !== 'none',

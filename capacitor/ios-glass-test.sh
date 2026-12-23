@@ -57,6 +57,7 @@ i=0; until grep -q GLASSTEST app.txt || [ $i -ge 420 ]; do sleep 1; i=$((i + 1))
 shot() { i=0; until grep -q "$2" app.txt || [ $i -ge 150 ]; do sleep 1; i=$((i + 1)); done; xcrun simctl io "$DEV" screenshot "glass-$1.png"; }
 xcrun simctl io "$DEV" screenshot glass-login.png; shot home 'NTSTEP home'; shot dark 'NTSTEP dark'
 i=0; until grep -q 'GLASSSHAPE without-fix' app.txt || [ $i -ge 150 ]; do sleep 1; i=$((i + 1)); done
+sleep 3; xcrun simctl io "$DEV" screenshot glass-raw.png
 SHAPE=$(grep -m1 'GLASSSHAPE shipped' app.txt | tr -d '\r'); echo "::notice title=glass without the fix::$(grep -m1 'GLASSSHAPE without-fix' app.txt | tr -d '\r' | head -c 1800)"
 # small pictures, readable from the log: the header, and the tab bar in light and dark
 cat > pic.cjs <<'JS'
@@ -64,14 +65,14 @@ const sharp = require('sharp'), [, , f, name, y] = process.argv;
 (async () => { const m = await sharp(f).metadata(); let q = 60, b; do { b = await sharp(f).extract({ left: 0, top: Math.round(m.height * +y), width: m.width, height: Math.round(m.height * .13) }).resize(560).jpeg({ quality: q }).toBuffer(); q -= 6; } while (b.length > 2900 && q > 5);
   console.log(`::notice title=picture ${name}::${b.toString('base64')}`); })();
 JS
-node pic.cjs glass-home.png top 0.02; node pic.cjs glass-home.png light 0.87; node pic.cjs glass-dark.png dark 0.87
+node pic.cjs glass-home.png top 0.02; node pic.cjs glass-home.png light 0.87; node pic.cjs glass-dark.png dark 0.87; node pic.cjs glass-dark.png fixtop 0.02; node pic.cjs glass-raw.png rawtop 0.02 # the same kind of header with the fix and without it
 TABS=$(grep -m1 TABSHAPE app.txt | tr -d '\r'); echo "::notice title=native tabs::$(echo "$TABS" | head -c 3800)"; echo "::notice title=native tap::$(grep -m1 NATIVETAP app.txt | tr -d '\r')"
 case "$TABS" in "TABSHAPE ok"*) ;; *) echo "::error title=native tabs::not on the plan"; BAD=1 ;; esac
 grep -q 'NATIVETAP places' app.txt || { echo "::error title=native tap::did not open the page"; BAD=1; }
-[ -z "$BAD" ] || exit 1
-case "$SHAPE" in *" cut=0 "*) echo "::notice title=glass shape OK::$(echo "$SHAPE" | head -c 1800)" ;; *) echo "::error title=glass shape::${SHAPE:-no report}"; exit 1 ;; esac
+case "$SHAPE" in *" cut=0 "*) echo "::notice title=glass shape OK::$(echo "$SHAPE" | head -c 1800)" ;; *) echo "::error title=glass shape::${SHAPE:-no report}"; BAD=1 ;; esac
 LINE=$(grep -m1 GLASSTEST app.txt | tr -d '\r')
 case "$LINE" in
   *"supports=true os=ios login=-apple-system-glass-material tabbar=-apple-system-glass-material"*) echo "::notice title=glass OK::$LINE" ;;
   *) echo "::error title=glass::${LINE:-no answer from the app after ${i}s, running: $(xcrun simctl spawn "$DEV" launchctl list | grep -c "$APP_ID"), output: $(tail -c 1500 app.txt | tr '\n' ' ')}"; exit 1 ;;
 esac
+[ -z "$BAD" ]
