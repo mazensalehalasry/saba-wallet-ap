@@ -1621,3 +1621,34 @@ html.app .statusbar > * { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .tour, .tour-hole { animation: none; transition: none; } }
 .tour-tip { outline: none; } .device[data-theme="dark"] .tour-tip { box-shadow: 0 0 0 1px var(--hair-d); }
 @media (max-height: 620px) { .tour-tip { inset-inline: 12px; padding: 10px 16px 12px; } .tour-tip h2 { font-size: 16px; margin: 0 0 2px; } .tour-tip p { font-size: 13px; line-height: 1.4; } .tour-act { margin-top: 8px; } .tour-act .btn { height: 44px; } }
+
+/* Apple's own Liquid Glass on iPhone (user 23-12). WebKit draws the system material behind the element when the native app turns on
+   useSystemAppearance (see capacitor/ios-glass.sh). Nothing here is drawn by hand: no fill, rim or shadow of ours on top of it.
+   shortcut: the switch is private to WebKit and App Store review can refuse it, use UIGlassEffect in the store app */
+#device[data-os="ios"] :is(.tabbar, .pl-seg, .pl-btn, .pl-layers, .pl-slide, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *) { --glass-fill: rgba(255,255,255,.78); }
+#device[data-os="ios"][data-theme="dark"] :is(.tabbar, .pl-seg, .pl-btn, .pl-layers, .pl-slide, .icon-btn, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *) { --glass-fill: rgba(14,42,47,.78); }
+/* iPhone without the material (before iOS 26): WebKit drops a whole backdrop-filter that holds url(), so the lens becomes a plain strong blur */
+@supports (-webkit-touch-callout: none) and (not (-apple-visual-effect: -apple-system-glass-material)) {
+  #device[data-os="ios"] :is(.tabbar, .pl-seg, .pl-top .back.pl-btn, .lg .lg-bio, .lg .lg-help > *) { background: var(--glass-fill) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(1.8) !important; backdrop-filter: blur(20px) saturate(1.8) !important; }
+}
+@supports (-apple-visual-effect: -apple-system-glass-material) {
+  #device[data-os="ios"] :is(.tabbar, .pl-seg, .pl-btn, .pl-layers, .pl-slide, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *) {
+    -apple-visual-effect: -apple-system-glass-material; color-scheme: light;
+    background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  #device[data-os="ios"][data-theme="dark"] :is(.tabbar, .pl-seg, .pl-btn, .pl-layers, .pl-slide, .icon-btn, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *),
+  #device[data-os="ios"] :is(.home-hero, .home-top, .scan-screen) :is(.profile-pill, .glass-actions button, .icon-btn, .back, .scan-tools button) { color-scheme: dark; } /* white icons on the teal header and the camera */
+  #device[data-os="ios"] .scan-tools button[aria-pressed="true"] { background: rgba(192,152,51,.35) !important; }
+}
+/* touch like a native app: no grey flash, no text selection. Fields still select; a held phone link still opens the call menu */
+html.app { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+html.app :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+html.app img { -webkit-touch-callout: none; }
+/* the press: glass grows and springs back, the tab icon itself lights up. The moving capsule only marks the current page */
+#device[data-os="ios"] :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *) { transition: scale .4s cubic-bezier(.34,1.6,.5,1); }
+#device[data-os="ios"] :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *):active { transform: none; scale: 1.08; transition-duration: .12s; }
+.device.device .tabbar button:not(.scan):active { background: none; }
+.tabbar button svg { transition: scale .4s cubic-bezier(.34,1.6,.5,1), color .4s, filter .4s; }
+.device.device .tabbar button:active svg { scale: 1.2; filter: drop-shadow(0 0 7px #6CC3CF); transition-duration: .08s; }
+.device.device .tabbar button:not(.scan):active svg.i { color: #6CC3CF; }
+@media (prefers-reduced-motion: reduce) { #device :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *):active, #device .tabbar button:active svg { scale: 1; } }

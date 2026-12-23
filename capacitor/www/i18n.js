@@ -190,7 +190,7 @@
     ['تابع إشعارات حسابك من الجرس، وراسلنا من زر المحادثة عند الحاجة.', 'Suivez vos notifications avec la cloche et écrivez-nous depuis le bouton de discussion.', 'Follow your alerts from the bell, and message us from the chat button when you need help.'],
     ['الغرض من التحويل', 'Motif du transfert', 'Purpose of transfer'], ['دعم الأسرة', 'Soutien familial', 'Family support'], ['إيجار', 'Loyer', 'Rent'], ['راتب', 'Salaire', 'Salary'],
     ['رسوم دراسية', 'Frais de scolarité', 'School fees'], ['علاج', 'Frais médicaux', 'Medical expenses'], ['مشتريات وخدمات', 'Achats et services', 'Goods and services'], ['هدية', 'Cadeau', 'Gift'], ['سداد دين', 'Remboursement de dette', 'Debt repayment'],
-    ['المبلغ', 'Montant', 'Amount'], ['أدخل المبلغ.', 'Saisissez le montant.', 'Enter the amount.'], ['من حساب', 'Depuis le compte', 'From account'],
+    ['المبلغ', 'Montant', 'Amount'], ['أدخل مبلغاً صحيحاً.', 'Saisissez un montant valide.', 'Enter a valid amount.'], ['من حساب', 'Depuis le compte', 'From account'],
     ['الحساب الرئيسي · DJF', 'Compte principal · DJF', 'Main account · DJF'], ['حساب الدولار · USD', 'Compte USD · USD', 'USD account · USD'],
     ['الرصيد: ••••••', 'Solde : ••••••', 'Balance: ••••••'], ['إلى حساب', 'Vers le compte', 'To account'],
     ['هذا الحقل مطلوب.', 'Ce champ est obligatoire.', 'This field is required.'], ['اختر', 'Choisir', 'Choose'], ['اختر من القائمة.', 'Choisissez dans la liste.', 'Choose from the list.'],
@@ -370,6 +370,6 @@
     busy = true; run(dev); busy = false;
     const em = document.querySelector('#langRow em'); if (em) em.textContent = { ar: 'العربية', fr: 'Français', en: 'English' }[l];
   }
-  window.setLang = l => { setLang(l); window.__ads?.show(window.__ads.current()); /* banners wait on the new side */ }; window.getLang = () => lang;
+  window.setLang = l => { setLang(l); window.__ads?.show(window.__ads.current()); /* banners wait on the new side */ }; window.getLang = () => lang; window.tr = tr;
   if (lang !== 'ar') window.setLang(lang);
 })();
