@@ -8,7 +8,7 @@ setTimeout(() => {
   clearTimeout(splashTimer); localStorage.setItem('sw-tour', '1'); go('signin');
   setTimeout(() => {
     const fx = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).getPropertyValue('-apple-visual-effect') : 'missing'; };
-    console.log('GLASSTEST supports=' + CSS.supports('-apple-visual-effect', '-apple-system-glass-material') + ' os=' + document.querySelector('#device').dataset.os + ' login=' + fx('.lg .lg-bio') + ' tabbar=' + fx('.tabbar') + ' ' + navigator.userAgent);
+    console.log('GLASSTEST supports=' + CSS.supports('-apple-visual-effect', '-apple-system-glass-material') + ' os=' + document.querySelector('#device').dataset.os + ' login=' + fx('.glass-actions button') + ' tabbar=' + fx('.tabbar') + ' ' + navigator.userAgent);
     setTimeout(() => { go('home'); setTimeout(() => console.log('NTSTEP home'), 9000); setTimeout(() => { setLang('fr'); setTheme('dark'); go('services'); }, 24000); setTimeout(() => console.log('NTSTEP dark'), 33000); }, 9000);
   }, 1500);
 }, 5000);
@@ -20,10 +20,24 @@ cat >> ios/App/App/AppDelegate.swift <<'SWIFT'
 var glassRaw = false
 @available(iOS 26.0, *)
 extension SabaViewController {
+    // every native control on this screen, then the switch and the back button pressed like a finger would
+    func glassTaps() {
+        guard let g = view.subviews.compactMap({ $0 as? SabaGlass }).first, let w = view as? WKWebView ?? g.web else { return }
+        func tree(_ v: UIView, _ d: Int) -> String { d > 4 ? "" : v.subviews.map { let f = $0.convert($0.bounds, to: nil); return "\(d)\(String(describing: type(of: $0)).prefix(26)) \(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height)); " + tree($0, d + 1) }.joined() }
+        print("GLASSVIEWS n=\(g.live.count) switch=\(g.live.values.contains { $0 is SabaGlass.Switch }) :: \(g.live.values.map { "\(type(of: $0)) \($0.frame)" }.joined(separator: "; ")) :: \(g.live.values.first { $0 is SabaGlass.Switch }.map { tree($0, 0) } ?? "")")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+            if let s = g.live.values.compactMap({ $0 as? SabaGlass.Switch }).first { s.seg.selectedSegmentIndex = 1; s.seg.sendActions(for: .valueChanged) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { w.evaluateJavaScript("pl.type") { r, _ in
+                let back = g.live.values.compactMap { $0 as? UIButton }.min { $0.frame.minY + $0.frame.minX / 1000 < $1.frame.minY + $1.frame.minX / 1000 }
+                back?.sendActions(for: .touchUpInside)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { w.evaluateJavaScript("Object.keys(screens).find(k => screens[k] === current)") { b, _ in print("GLASSTAP switch=\(r ?? "-") back=\(b ?? "-")") } }
+            } }
+        }
+    }
     func glassReport(_ n: Int) {
         var out: [String] = [], bad = 0
         func walk(_ v: UIView) {
-            if v is SabaTabs { return }
+            if v is SabaTabs || v is SabaGlass { return }
             let c = String(describing: type(of: v))
             if (c.contains("Material") || c.contains("Hosting")), v.bounds.width > 20 {
                 let f = v.convert(v.bounds, to: nil), s = v.safeAreaInsets
@@ -38,7 +52,7 @@ extension SabaViewController {
             func tree(_ v: UIView, _ d: Int) -> String { d > 7 ? "" : v.subviews.map { let f = $0.convert($0.bounds, to: nil); return "\(d)\(String(describing: type(of: $0)).prefix(30)) \(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height)); " + tree($0, d + 1) }.joined() }
             let g = t.glass(in: t.bar).map { $0.convert($0.bounds, to: nil) } ?? .zero, want = t.convert(t.bounds, to: nil)
             print("TABSHAPE \(abs(g.minX - want.minX) + abs(g.maxY - want.maxY) + abs(g.width - want.width) + abs(g.height - want.height) < 3 ? "ok" : "off") glass=\(g) plan=\(want) pay=\(t.pay.convert(t.pay.bounds, to: nil)) bar=\(t.bar.frame) screen=\(view.bounds.size) rtl=\(t.bar.effectiveUserInterfaceLayoutDirection == .rightToLeft) :: \(tree(t, 0))")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { t.tabBar(t.bar, didSelect: t.bar.items![2]); DispatchQueue.main.asyncAfter(deadline: .now() + 3) { t.web?.evaluateJavaScript("Object.keys(screens).find(k => screens[k] === current)") { r, e in print("NATIVETAP \(r ?? "-") \(e.map { "\($0)" } ?? "")") } } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { t.tabBar(t.bar, didSelect: t.bar.items![2]); DispatchQueue.main.asyncAfter(deadline: .now() + 3) { t.web?.evaluateJavaScript("Object.keys(screens).find(k => screens[k] === current)") { r, e in print("NATIVETAP \(r ?? "-") \(e.map { "\($0)" } ?? "")"); self.glassTaps() } } }
         }
         if ready { print("GLASSSHAPE \(glassRaw ? "without-fix" : "shipped") cut=\(bad) window=\(view.window!.safeAreaInsets.top)/\(view.window!.safeAreaInsets.bottom) page=\(view.safeAreaInsets.top)/\(view.safeAreaInsets.bottom) :: \(out.prefix(14).joined(separator: "; "))")
             if glassRaw { return }; glassRaw = true
@@ -58,6 +72,7 @@ shot() { i=0; until grep -q "$2" app.txt || [ $i -ge 150 ]; do sleep 1; i=$((i +
 xcrun simctl io "$DEV" screenshot glass-login.png; shot home 'NTSTEP home'; shot dark 'NTSTEP dark'
 i=0; until grep -q 'GLASSSHAPE without-fix' app.txt || [ $i -ge 150 ]; do sleep 1; i=$((i + 1)); done
 sleep 3; xcrun simctl io "$DEV" screenshot glass-raw.png
+i=0; until grep -q GLASSTAP app.txt || [ $i -ge 60 ]; do sleep 1; i=$((i + 1)); done
 SHAPE=$(grep -m1 'GLASSSHAPE shipped' app.txt | tr -d '\r'); echo "::notice title=glass without the fix::$(grep -m1 'GLASSSHAPE without-fix' app.txt | tr -d '\r' | head -c 1800)"
 # small pictures, readable from the log: the header, and the tab bar in light and dark
 cat > pic.cjs <<'JS'
@@ -65,14 +80,17 @@ const sharp = require('sharp'), [, , f, name, y] = process.argv;
 (async () => { const m = await sharp(f).metadata(); let q = 60, b; do { b = await sharp(f).extract({ left: 0, top: Math.round(m.height * +y), width: m.width, height: Math.round(m.height * .13) }).resize(560).jpeg({ quality: q }).toBuffer(); q -= 6; } while (b.length > 2900 && q > 5);
   console.log(`::notice title=picture ${name}::${b.toString('base64')}`); })();
 JS
-node pic.cjs glass-home.png top 0.02; node pic.cjs glass-home.png light 0.87; node pic.cjs glass-dark.png dark 0.87; node pic.cjs glass-dark.png fixtop 0.02; node pic.cjs glass-raw.png rawtop 0.02 # the same kind of header with the fix and without it
+node pic.cjs glass-home.png top 0.02; node pic.cjs glass-home.png light 0.87; node pic.cjs glass-dark.png dark 0.87; node pic.cjs glass-dark.png fixtop 0.02; node pic.cjs glass-login.png login 0.02; node pic.cjs glass-login.png biometric 0.5; node pic.cjs glass-raw.png maptop 0.02; node pic.cjs glass-raw.png mapside 0.42
 TABS=$(grep -m1 TABSHAPE app.txt | tr -d '\r'); echo "::notice title=native tabs::$(echo "$TABS" | head -c 3800)"; echo "::notice title=native tap::$(grep -m1 NATIVETAP app.txt | tr -d '\r')"
 case "$TABS" in "TABSHAPE ok"*) ;; *) echo "::error title=native tabs::not on the plan"; BAD=1 ;; esac
 grep -q 'NATIVETAP places' app.txt || { echo "::error title=native tap::did not open the page"; BAD=1; }
+VIEWS=$(grep -m1 GLASSVIEWS app.txt | tr -d '\r'); echo "::notice title=native glass::$(echo "$VIEWS" | head -c 3800)"; echo "::notice title=native glass taps::$(grep -m1 GLASSTAP app.txt | tr -d '\r')"
+case "$VIEWS" in *"switch=true"*) ;; *) echo "::error title=native glass::no native switch on the map"; BAD=1 ;; esac
+grep -q 'GLASSTAP switch=atm back=home' app.txt || { echo "::error title=native glass taps::the page did not follow"; BAD=1; }
 case "$SHAPE" in *" cut=0 "*) echo "::notice title=glass shape OK::$(echo "$SHAPE" | head -c 1800)" ;; *) echo "::error title=glass shape::${SHAPE:-no report}"; BAD=1 ;; esac
 LINE=$(grep -m1 GLASSTEST app.txt | tr -d '\r')
 case "$LINE" in
-  *"supports=true os=ios login=-apple-system-glass-material tabbar=-apple-system-glass-material"*) echo "::notice title=glass OK::$LINE" ;;
+  *"supports=true os=ios login=-apple-system-glass-material tabbar=none"*) echo "::notice title=glass OK::$LINE" ;;
   *) echo "::error title=glass::${LINE:-no answer from the app after ${i}s, running: $(xcrun simctl spawn "$DEV" launchctl list | grep -c "$APP_ID"), output: $(tail -c 1500 app.txt | tr '\n' ' ')}"; exit 1 ;;
 esac
 [ -z "$BAD" ]

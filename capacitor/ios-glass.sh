@@ -18,7 +18,7 @@ class SabaViewController: CAPBridgeViewController {
                 unsafeBitCast(target.method(for: selector), to: Setter.self)(target, selector, true)
             }
         }
-        if #available(iOS 26.0, *) { view.addSubview(SabaTabs(web: view, talk: configuration.userContentController)) }
+        if #available(iOS 26.0, *) { view.addSubview(SabaGlass(web: view, talk: configuration.userContentController)); view.addSubview(SabaTabs(web: view, talk: configuration.userContentController)) }
         return view
     }
 
@@ -110,6 +110,75 @@ final class SabaTabs: UIView, UITabBarDelegate, WKScriptMessageHandler {
         let change = { self.transform = shape; self.alpha = show == "off" ? 0 : 1 }
         if fast { change(); isHidden = show != "on"; return }
         UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: change) { _ in self.isHidden = self.shown != "on" }
+    }
+}
+// Apple's own glass buttons and two-way switch over the page's fixed controls. app.js says where they stand and what they show, and takes the taps.
+@available(iOS 26.0, *)
+final class SabaGlass: UIView, WKScriptMessageHandler {
+    final class Switch: UIVisualEffectView { let seg = UISegmentedControl() }
+    weak var web: WKWebView?
+    var live: [Int: UIView] = [:], art: [Int: [String]] = [:]
+
+    init(web: WKWebView, talk: WKUserContentController) {
+        self.web = web
+        super.init(frame: web.bounds)
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        accessibilityElementsHidden = true // VoiceOver reads the page's own control in the same place
+        talk.add(self, name: "sabaGlass")
+    }
+    required init?(coder: NSCoder) { fatalError("built in code only") }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { subviews.contains { $0.frame.contains(point) } } // the page keeps every other touch
+    func tap(_ id: Int, _ part: Int = -1) { web?.evaluateJavaScript("nativeGlass(\(id),\(part))") }
+
+    func userContentController(_ talk: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let list = message.body as? [[String: Any]] else { return }
+        var kept: Set<Int> = []
+        for s in list {
+            guard let id = s["id"] as? Int, let b = s["box"] as? [Double], b.count == 4, let r = s["r"] as? Double, let img = s["img"] as? [String], let at = s["at"] as? Int else { continue }
+            kept.insert(id)
+            let v = live[id] ?? make(id, at >= 0), frame = CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), look: UIUserInterfaceStyle = s["dark"] as? Bool == true ? .dark : .light
+            if v.overrideUserInterfaceStyle != look { v.overrideUserInterfaceStyle = look }
+            if v.frame != frame { v.frame = frame }
+            let pictures = art[id] == img ? nil : img.map { Data(base64Encoded: $0).flatMap { UIImage(data: $0, scale: 3) }?.withRenderingMode(.alwaysOriginal) }
+            art[id] = img
+            if let button = v as? UIButton {
+                let gold = s["gold"] as? Bool == true
+                if pictures != nil || (button.tag == 1) != gold {
+                    var c: UIButton.Configuration = gold ? .prominentGlass() : .glass()
+                    if gold { c.baseBackgroundColor = UIColor(red: 192 / 255, green: 152 / 255, blue: 51 / 255, alpha: 0.6) }
+                    c.contentInsets = .zero
+                    if r >= b[3] / 2 - 2 { c.cornerStyle = .capsule } else { c.cornerStyle = .fixed; c.background.cornerRadius = r }
+                    c.image = pictures?.first ?? button.configuration?.image
+                    button.configuration = c; button.tag = gold ? 1 : 0
+                }
+            } else if let sw = v as? Switch {
+                let side: UISemanticContentAttribute = s["rtl"] as? Bool == true ? .forceRightToLeft : .forceLeftToRight
+                if sw.seg.semanticContentAttribute != side { sw.seg.semanticContentAttribute = side }
+                for (i, p) in (pictures ?? []).enumerated() { if i < sw.seg.numberOfSegments { sw.seg.setImage(p, forSegmentAt: i) } else { sw.seg.insertSegment(with: p, at: i, animated: false) } }
+                if sw.seg.selectedSegmentIndex != at { sw.seg.selectedSegmentIndex = at }
+            }
+        }
+        for (id, v) in live where !kept.contains(id) { v.removeFromSuperview(); live[id] = nil; art[id] = nil }
+    }
+
+    func make(_ id: Int, _ two: Bool) -> UIView {
+        let v: UIView
+        if two {
+            let sw = Switch(effect: UIGlassEffect(style: .regular))
+            sw.cornerConfiguration = .capsule()
+            sw.seg.selectedSegmentTintColor = UIColor(red: 0, green: 104 / 255, blue: 120 / 255, alpha: 1)
+            sw.seg.frame = sw.contentView.bounds
+            sw.seg.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            sw.seg.addAction(UIAction { [weak self, weak sw] _ in if let sw { self?.tap(id, sw.seg.selectedSegmentIndex) } }, for: .valueChanged)
+            sw.contentView.addSubview(sw.seg)
+            v = sw
+        } else {
+            v = UIButton(configuration: .glass(), primaryAction: UIAction { [weak self] _ in self?.tap(id) })
+        }
+        live[id] = v
+        addSubview(v)
+        return v
     }
 }
 SWIFT

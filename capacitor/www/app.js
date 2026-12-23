@@ -1559,6 +1559,70 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   addEventListener('resize', sync); sync();
 })();
 
+/* Every other glass control on iPhone, iOS 26 and later (user 23-12): Apple's own glass buttons and switch over the page (capacitor/ios-glass.sh, SabaGlass).
+   The page's control stays underneath as the plan. It shows whenever it moves, something covers it or the keyboard is open; Apple's takes its place once it rests.
+   shortcut: controls that scroll with the page (quick actions, my QR, custom search, branch cards) keep the CSS glass, a native view would trail behind the finger */
+(() => {
+  const native = window.webkit?.messageHandlers?.sabaGlass; if (!native) return;
+  const SEL = '.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg';
+  const live = new Map(), ids = new WeakMap(), els = [], files = new Map(); let sent = '', queued = 0, art = null;
+  const load = src => { if (!files.has(src)) { if (files.size > 60) files.clear(); const i = new Image(); i.src = src; files.set(src, i.decode().then(() => i)); } return files.get(src); };
+  const flows = e => { for (let a = e, stuck = false; a && a !== device; a = a.parentElement) { const s = getComputedStyle(a); if (stuck ||= /sticky|fixed/.test(s.position)) return false; if (a !== e && /auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 2) return true; } return false; };
+  // what the control holds, without its glass: icons, photo, badge and text, as one picture at 3x
+  const paint = async (nodes, box) => {
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(box.width * 3), height: Math.round(box.height * 3) }), g = c.getContext('2d'); g.scale(3, 3); g.translate(-box.x, -box.y);
+    const at = nodes.map(n => { const s = getComputedStyle(n), q = document.createRange(); return [n, s, n.getBoundingClientRect(), [...n.childNodes].map(t => t.nodeType === 3 && t.data.trim() ? (q.selectNodeContents(t), q.getBoundingClientRect()) : null)]; }); // all places at one moment: the page may move while pictures load
+    for (const [n, s, r, texts] of at) {
+      if (!r.width || s.visibility === 'hidden') continue;
+      if (n.localName === 'svg') {
+        const u = $('use', n); if (!u) continue;
+        const d = art.getElementById(u.getAttribute('href').split('#')[1]), accent = s.getPropertyValue('--icon-accent').trim() || s.color;
+        const i = await load('data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${r.width * 3}" height="${r.height * 3}" ${[...d.attributes].filter(a => a.name !== 'id' && a.name !== 'xmlns').map(a => `${a.name}="${a.value}"`).join(' ')}>${d.innerHTML}</svg>`.replace(/var\(--icon-accent, ?currentColor\)/g, accent).replace(/currentColor/g, s.color)));
+        g.save(); if (new DOMMatrix(s.transform).a < 0) { g.translate(2 * r.x + r.width, 0); g.scale(-1, 1); } g.drawImage(i, r.x, r.y, r.width, r.height); g.restore(); continue;
+      }
+      const url = /url\("?(.+?)"?\)/.exec(s.backgroundImage)?.[1];
+      if (url || !/, 0\)$|^transparent$/.test(s.backgroundColor)) {
+        g.save(); g.beginPath(); g.roundRect(r.x, r.y, r.width, r.height, Math.min(parseFloat(s.borderTopLeftRadius) || 0, r.height / 2)); g.fillStyle = s.backgroundColor; g.fill(); g.clip();
+        if (url) { const i = await load(url), k = s.backgroundSize.endsWith('%') ? parseFloat(s.backgroundSize) / 100 * r.width / i.width : Math.max(r.width / i.width, r.height / i.height), [x, y] = s.backgroundPosition.split(' ').map(v => parseFloat(v) / 100); g.drawImage(i, r.x + (r.width - i.width * k) * x, r.y + (r.height - i.height * k) * y, i.width * k, i.height * k); }
+        g.restore();
+      }
+      if (!/, 0\)$|^transparent$/.test(s.color)) for (const [i, t] of [...n.childNodes].entries()) if (texts[i]) {
+        const b = texts[i];
+        g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; g.fillStyle = s.color; g.direction = s.direction; g.textAlign = 'left';
+        const m = g.measureText(t.data.trim()); g.fillText(t.data.trim(), b.x, b.y + (b.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent);
+      }
+    }
+    return c.toDataURL().split(',')[1];
+  };
+  const look = e => [e, ...e.querySelectorAll('*')].map(n => { const s = getComputedStyle(n); return s.color + s.backgroundImage.slice(-60); }).join() + e.innerHTML + e.offsetWidth;
+  const draw = async (e, s) => { // one picture, or one for each side of a switch
+    art ||= new DOMParser().parseFromString(await (await fetch('assets/icons.svg')).text(), 'image/svg+xml');
+    const parts = e.matches('.pl-seg') ? $$('button', e) : null;
+    s.img = await (parts ? Promise.all(parts.map(b => { const k = [...b.children], a = k.map(x => x.getBoundingClientRect()), x = Math.min(...a.map(r => r.left)) - 1, w = Math.max(...a.map(r => r.right)) + 1 - x, r = b.getBoundingClientRect(); return paint(k, new DOMRect(x, r.y, w, r.height)); }))
+      : paint([e, ...e.querySelectorAll('*')].filter(n => n !== e), e.getBoundingClientRect()).then(i => [i]));
+  };
+  const sync = () => {
+    queued = 0; const now = performance.now(), typing = document.activeElement?.matches('input:not([type=checkbox]), textarea') && visualViewport.height < screen.height - 150 /* the keyboard is up, the page may be pushed */, items = [];
+    const want = new Set(typing || document.hidden || device.matches('.locked, .veil') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current));
+    for (const e of live.keys()) if (!want.has(e)) { e.classList.remove('ng'); live.delete(e); }
+    for (const e of want) {
+      const r = e.getBoundingClientRect(), css = getComputedStyle(e), box = [r.x, r.y, r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { pos: '', since: 0, on: 0, key: '', img: null }; live.set(e, s);
+      const free = r.width && css.visibility !== 'hidden' && !e.disabled && !flows(e) && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      if (!free || s.pos !== box.join()) { s.pos = box.join(); s.since = now; }
+      if (!free || now - s.since < 200) { s.on = 0; e.classList.remove('ng'); continue; } // resting, and nothing over it
+      const key = look(e); if (key !== s.key) { s.key = key; draw(e, s).then(sync, () => {}); }
+      if (!s.img) continue;
+      if (!ids.has(e)) ids.set(e, els.push(e) - 1);
+      items.push({ id: ids.get(e), box, r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: css.colorScheme === 'dark', rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, at: e.matches('.pl-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
+      if (!s.on) s.on = now; else if (now - s.on > 90) e.classList.add('ng'); // Apple's is up before ours goes
+    }
+    const msg = JSON.stringify(items); if (msg !== sent) { sent = msg; native.postMessage(items); }
+  };
+  window.nativeGlass = (id, part) => (part < 0 ? els[id] : $$('button', els[id])[part])?.click();
+  new MutationObserver(() => { queued ||= requestAnimationFrame(sync); }).observe(device, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'dir', 'data-theme', 'aria-selected', 'aria-pressed'] });
+  setInterval(sync, 100);
+})();
+
 /* Glass touch on iPhone (user 23-12), like Apple's interactive glass: it swells under the finger, leans and stretches towards it,
    lights up where it is touched, and wobbles back when let go. A real spring, so a quick tap also bounces. Android keeps its own press. */
 (() => {
