@@ -20,6 +20,20 @@ cat >> ios/App/App/AppDelegate.swift <<'SWIFT'
 var glassRaw = false
 @available(iOS 26.0, *)
 extension SabaViewController {
+    // the quick actions: the page is scrolled by 40, the native buttons and the page's own must land on the same line, and a touch there must reach the native one
+    func glassRide() {
+        guard let g = view.subviews.compactMap({ $0 as? SabaGlass }).first, let id = g.rides.keys.min(), let page = g.rides[id], let v = g.live[id] else { print("GLASSRIDE none"); return }
+        let was = v.frame.minY
+        page.contentOffset.y = 40
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            let hit = g.web?.hitTest(g.web!.convert(CGPoint(x: v.frame.midX, y: v.frame.midY), from: g), with: nil), native = v.frame.minY
+            g.web?.evaluateJavaScript("[document.querySelector('#quick button').getBoundingClientRect().y, document.querySelector('#homeScroll').scrollTop].join(' ')") { r, _ in
+                let q = (r as? String ?? "").split(separator: " ").compactMap { Double($0) }
+                print("GLASSRIDE \(q.count == 2 && abs(q[0] - native) < 1.5 && abs(was - native - 40) < 1.5 && (hit.map { $0 === v || $0.isDescendant(of: v) } ?? false) ? "ok" : "off") n=\(g.rides.count) was=\(was) native=\(native) page=\(q) hit=\(hit.map { "\(type(of: $0))" } ?? "-")")
+                page.contentOffset.y = 0
+            }
+        }
+    }
     // every native control on this screen, then the switch and the back button pressed like a finger would
     func glassTaps() {
         guard let g = view.subviews.compactMap({ $0 as? SabaGlass }).first, let w = view as? WKWebView ?? g.web else { return }
@@ -49,6 +63,7 @@ extension SabaViewController {
         view.window.map(walk)
         let tabs = view.subviews.compactMap { $0 as? SabaTabs }.first, ready = out.count > 0 && n > 20 && tabs?.isHidden == false
         if ready, !glassRaw, let t = tabs {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.glassRide() }
             func tree(_ v: UIView, _ d: Int) -> String { d > 7 ? "" : v.subviews.map { let f = $0.convert($0.bounds, to: nil); return "\(d)\(String(describing: type(of: $0)).prefix(30)) \(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height)); " + tree($0, d + 1) }.joined() }
             let g = t.glass(in: t.bar).map { $0.convert($0.bounds, to: nil) } ?? .zero, want = t.convert(t.bounds, to: nil)
             print("TABSHAPE \(abs(g.minX - want.minX) + abs(g.maxY - want.maxY) + abs(g.width - want.width) + abs(g.height - want.height) < 3 ? "ok" : "off") glass=\(g) plan=\(want) pay=\(t.pay.convert(t.pay.bounds, to: nil)) bar=\(t.bar.frame) screen=\(view.bounds.size) rtl=\(t.bar.effectiveUserInterfaceLayoutDirection == .rightToLeft) :: \(tree(t, 0))")
@@ -80,11 +95,13 @@ const sharp = require('sharp'), [, , f, name, y] = process.argv;
 (async () => { const m = await sharp(f).metadata(); let q = 60, b; do { b = await sharp(f).extract({ left: 0, top: Math.round(m.height * +y), width: m.width, height: Math.round(m.height * .13) }).resize(560).jpeg({ quality: q }).toBuffer(); q -= 6; } while (b.length > 2900 && q > 5);
   console.log(`::notice title=picture ${name}::${b.toString('base64')}`); })();
 JS
-node pic.cjs glass-home.png top 0.02; node pic.cjs glass-home.png light 0.87; node pic.cjs glass-dark.png dark 0.87; node pic.cjs glass-dark.png fixtop 0.02; node pic.cjs glass-login.png login 0.02; node pic.cjs glass-login.png biometric 0.5; node pic.cjs glass-raw.png maptop 0.02; node pic.cjs glass-raw.png mapside 0.42
+node pic.cjs glass-home.png top 0.02; node pic.cjs glass-home.png light 0.87; node pic.cjs glass-dark.png dark 0.87; node pic.cjs glass-dark.png fixtop 0.02; node pic.cjs glass-home.png quick 0.38; node pic.cjs glass-login.png login 0.02; node pic.cjs glass-login.png biometric 0.5; node pic.cjs glass-raw.png maptop 0.02; node pic.cjs glass-raw.png mapside 0.42
 TABS=$(grep -m1 TABSHAPE app.txt | tr -d '\r'); echo "::notice title=native tabs::$(echo "$TABS" | head -c 3800)"; echo "::notice title=native tap::$(grep -m1 NATIVETAP app.txt | tr -d '\r')"
 case "$TABS" in "TABSHAPE ok"*) ;; *) echo "::error title=native tabs::not on the plan"; BAD=1 ;; esac
 grep -q 'NATIVETAP places' app.txt || { echo "::error title=native tap::did not open the page"; BAD=1; }
 VIEWS=$(grep -m1 GLASSVIEWS app.txt | tr -d '\r'); echo "::notice title=native glass::$(echo "$VIEWS" | head -c 3800)"; echo "::notice title=native glass taps::$(grep -m1 GLASSTAP app.txt | tr -d '\r')"
+RIDE=$(grep -m1 GLASSRIDE app.txt | tr -d '\r'); echo "::notice title=quick actions::$RIDE"
+case "$RIDE" in "GLASSRIDE ok n=3"*) ;; *) echo "::error title=quick actions::not moving with the page"; BAD=1 ;; esac
 case "$VIEWS" in *"switch=true"*) ;; *) echo "::error title=native glass::no native switch on the map"; BAD=1 ;; esac
 grep -q 'GLASSTAP switch=atm back=home' app.txt || { echo "::error title=native glass taps::the page did not follow"; BAD=1; }
 case "$SHAPE" in *" cut=0 "*) echo "::notice title=glass shape OK::$(echo "$SHAPE" | head -c 1800)" ;; *) echo "::error title=glass shape::${SHAPE:-no report}"; BAD=1 ;; esac

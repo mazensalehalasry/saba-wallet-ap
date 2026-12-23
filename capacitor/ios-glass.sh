@@ -114,10 +114,11 @@ final class SabaTabs: UIView, UITabBarDelegate, WKScriptMessageHandler {
 }
 // Apple's own glass buttons and two-way switch over the page's fixed controls. app.js says where they stand and what they show, and takes the taps.
 @available(iOS 26.0, *)
-final class SabaGlass: UIView, WKScriptMessageHandler {
+final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelegate {
     final class Switch: UIVisualEffectView { let seg = UISegmentedControl() }
     weak var web: WKWebView?
     var live: [Int: UIView] = [:], art: [Int: [String]] = [:]
+    var place: [Int: CGRect] = [:], rides: [Int: UIScrollView] = [:], watch: [Int: NSKeyValueObservation] = [:], from: CGFloat = 0 // controls inside a scrolling page
 
     init(web: WKWebView, talk: WKUserContentController) {
         self.web = web
@@ -128,7 +129,7 @@ final class SabaGlass: UIView, WKScriptMessageHandler {
     }
     required init?(coder: NSCoder) { fatalError("built in code only") }
 
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { subviews.contains { $0.frame.contains(point) } } // the page keeps every other touch
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { subviews.contains { $0.isUserInteractionEnabled && $0.frame.contains(point) } } // the page keeps every other touch
     func tap(_ id: Int, _ part: Int = -1) { web?.evaluateJavaScript("nativeGlass(\(id),\(part))") }
 
     func userContentController(_ talk: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -139,7 +140,21 @@ final class SabaGlass: UIView, WKScriptMessageHandler {
             kept.insert(id)
             let v = live[id] ?? make(id, at >= 0), frame = CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), look: UIUserInterfaceStyle = s["dark"] as? Bool == true ? .dark : .light
             if v.overrideUserInterfaceStyle != look { v.overrideUserInterfaceStyle = look }
-            if v.frame != frame { v.frame = frame }
+            if let p = s["page"] as? [Double], p.count == 3 {
+                place[id] = frame
+                if rides[id]?.window == nil {
+                    guard let page = web.flatMap({ find(p, in: $0.scrollView) }) else { drop(id); web?.evaluateJavaScript("nativeGlassLost()"); continue }
+                    rides[id] = page
+                    watch[id] = page.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.follow(id) } }
+                    if v.gestureRecognizers?.contains(where: { $0 is UIPanGestureRecognizer }) != true {
+                        let pan = UIPanGestureRecognizer(target: self, action: #selector(drag))
+                        pan.delegate = self
+                        v.addGestureRecognizer(pan)
+                        if s["hold"] as? Bool == true { let hold = UILongPressGestureRecognizer(target: self, action: #selector(held)); hold.minimumPressDuration = 0.55; v.addGestureRecognizer(hold) }
+                    }
+                }
+                follow(id)
+            } else if v.frame != frame { v.frame = frame }
             let pictures = art[id] == img ? nil : img.map { Data(base64Encoded: $0).flatMap { UIImage(data: $0, scale: 3) }?.withRenderingMode(.alwaysOriginal) }
             art[id] = img
             if let button = v as? UIButton {
@@ -159,7 +174,45 @@ final class SabaGlass: UIView, WKScriptMessageHandler {
                 if sw.seg.selectedSegmentIndex != at { sw.seg.selectedSegmentIndex = at }
             }
         }
-        for (id, v) in live where !kept.contains(id) { v.removeFromSuperview(); live[id] = nil; art[id] = nil }
+        for id in live.keys where !kept.contains(id) { drop(id) }
+    }
+    func drop(_ id: Int) { live[id]?.removeFromSuperview(); live[id] = nil; art[id] = nil; place[id] = nil; rides[id] = nil; watch[id] = nil }
+
+    // The page scrolls in WebKit's own scroll view: the control moves in the same frame, and fades as it goes under the header like the page does
+    func follow(_ id: Int) {
+        guard let v = live[id], var f = place[id], let page = rides[id] else { return }
+        f.origin.y -= page.contentOffset.y
+        if v.frame != f { v.frame = f }
+        v.alpha = min(1, max(0, (f.minY - 60) / 50))
+        v.isUserInteractionEnabled = v.alpha > 0.6
+    }
+    func find(_ p: [Double], in v: UIView) -> UIScrollView? {
+        for s in v.subviews {
+            if let page = s as? UIScrollView, abs(page.bounds.width - p[0]) < 2, abs(page.bounds.height - p[1]) < 2, abs(page.contentSize.height - p[2]) < 2 { return page }
+            if let page = find(p, in: s) { return page }
+        }
+        return nil
+    }
+    // a finger that lands on the control and moves up or down scrolls the page, as it does everywhere else
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard let pan = g as? UIPanGestureRecognizer else { return true }
+        let v = pan.velocity(in: self)
+        return abs(v.y) > abs(v.x)
+    }
+    @objc func drag(_ g: UIPanGestureRecognizer) {
+        guard let id = live.first(where: { $0.value === g.view })?.key, let page = rides[id] else { return }
+        let end = max(0, page.contentSize.height - page.bounds.height), at = { (y: CGFloat) in CGPoint(x: page.contentOffset.x, y: min(end, max(0, y))) }
+        switch g.state {
+        case .began: from = page.contentOffset.y
+        case .changed: page.contentOffset = at(from - g.translation(in: self).y)
+        case .ended:
+            let to = at(page.contentOffset.y - g.velocity(in: self).y * 0.35)
+            UIView.animate(withDuration: 0.7, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { page.contentOffset = to }
+        default: break
+        }
+    }
+    @objc func held(_ g: UILongPressGestureRecognizer) {
+        if g.state == .began, let id = live.first(where: { $0.value === g.view })?.key { tap(id, -2) }
     }
 
     func make(_ id: Int, _ two: Bool) -> UIView {

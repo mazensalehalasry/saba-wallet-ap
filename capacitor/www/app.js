@@ -1561,13 +1561,14 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
 
 /* Every other glass control on iPhone, iOS 26 and later (user 23-12): Apple's own glass buttons and switch over the page (capacitor/ios-glass.sh, SabaGlass).
    The page's control stays underneath as the plan. It shows whenever it moves, something covers it or the keyboard is open; Apple's takes its place once it rests.
-   shortcut: controls that scroll with the page (quick actions, my QR, custom search, branch cards) keep the CSS glass, a native view would trail behind the finger */
+   Controls inside a scrolling page (quick actions, my QR, custom search) are sent with their place in the page, and the app moves them with the scroll view itself.
+   shortcut: the branch cards and the map-type pair keep the CSS glass, they hold several buttons each */
 (() => {
   const native = window.webkit?.messageHandlers?.sabaGlass; if (!native) return;
-  const SEL = '.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg';
-  const live = new Map(), ids = new WeakMap(), els = [], files = new Map(); let sent = '', queued = 0, art = null;
+  const SEL = '.glass-actions button, button.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg';
+  const live = new Map(), ids = new WeakMap(), els = [], files = new Map(); let sent = '', queued = 0, art = null, lost = false;
   const load = src => { if (!files.has(src)) { if (files.size > 60) files.clear(); const i = new Image(); i.src = src; files.set(src, i.decode().then(() => i)); } return files.get(src); };
-  const flows = e => { for (let a = e, stuck = false; a && a !== device; a = a.parentElement) { const s = getComputedStyle(a); if (stuck ||= /sticky|fixed/.test(s.position)) return false; if (a !== e && /auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 2) return true; } return false; };
+  const scroller = e => { for (let a = e, stuck = false; a && a !== device; a = a.parentElement) { const s = getComputedStyle(a); if (stuck ||= /sticky|fixed/.test(s.position)) return null; if (a !== e && /auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 2) return a; } return null; };
   // what the control holds, without its glass: icons, photo, badge and text, as one picture at 3x
   const paint = async (nodes, box) => {
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(box.width * 3), height: Math.round(box.height * 3) }), g = c.getContext('2d'); g.scale(3, 3); g.translate(-box.x, -box.y);
@@ -1577,9 +1578,10 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
       if (n.localName === 'svg') {
         const u = $('use', n); if (!u) continue;
         const d = art.getElementById(u.getAttribute('href').split('#')[1]), accent = s.getPropertyValue('--icon-accent').trim() || s.color;
-        const i = await load('data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${r.width * 3}" height="${r.height * 3}" ${[...d.attributes].filter(a => a.name !== 'id' && a.name !== 'xmlns').map(a => `${a.name}="${a.value}"`).join(' ')}>${d.innerHTML}</svg>`.replace(/var\(--icon-accent, ?currentColor\)/g, accent).replace(/currentColor/g, s.color)));
+        const i = await load('data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${r.width * 3}" height="${r.height * 3}" ${[...d.attributes].filter(a => a.name !== 'id' && a.name !== 'xmlns').map(a => `${a.name}="${a.value}"`).join(' ')}>${d.innerHTML}</svg>`.replace(/var\(--sabapay[^)]*\)/g, s.getPropertyValue('--sabapay').trim() || s.color).replace(/var\(--icon-accent, ?currentColor\)/g, accent).replace(/currentColor/g, s.color)));
         g.save(); if (new DOMMatrix(s.transform).a < 0) { g.translate(2 * r.x + r.width, 0); g.scale(-1, 1); } g.drawImage(i, r.x, r.y, r.width, r.height); g.restore(); continue;
       }
+      g.globalAlpha = +s.opacity;
       const url = /url\("?(.+?)"?\)/.exec(s.backgroundImage)?.[1];
       if (url || !/, 0\)$|^transparent$/.test(s.backgroundColor)) {
         g.save(); g.beginPath(); g.roundRect(r.x, r.y, r.width, r.height, Math.min(parseFloat(s.borderTopLeftRadius) || 0, r.height / 2)); g.fillStyle = s.backgroundColor; g.fill(); g.clip();
@@ -1606,19 +1608,20 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     const want = new Set(typing || document.hidden || device.matches('.locked, .veil') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current));
     for (const e of live.keys()) if (!want.has(e)) { e.classList.remove('ng'); live.delete(e); }
     for (const e of want) {
-      const r = e.getBoundingClientRect(), css = getComputedStyle(e), box = [r.x, r.y, r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { pos: '', since: 0, on: 0, key: '', img: null }; live.set(e, s);
-      const free = r.width && css.visibility !== 'hidden' && !e.disabled && !flows(e) && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      if (!free || s.pos !== box.join()) { s.pos = box.join(); s.since = now; }
+      const r = e.getBoundingClientRect(), css = getComputedStyle(e), sc = scroller(e), box = [r.x, r.y + (sc?.scrollTop || 0), r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { box: null, since: 0, on: 0, key: '', img: null }; live.set(e, s);
+      const free = r.width && css.visibility !== 'hidden' && !e.disabled && (sc ? !lost : e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
+      if (!free || !s.box || box.some((v, i) => Math.abs(v - s.box[i]) >= 1)) { s.box = box; s.since = now; }
       if (!free || now - s.since < 200) { s.on = 0; e.classList.remove('ng'); continue; } // resting, and nothing over it
       const key = look(e); if (key !== s.key) { s.key = key; draw(e, s).then(sync, () => {}); }
       if (!s.img) continue;
       if (!ids.has(e)) ids.set(e, els.push(e) - 1);
-      items.push({ id: ids.get(e), box, r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: css.colorScheme === 'dark', rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, at: e.matches('.pl-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
+      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: css.colorScheme === 'dark', rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, at: e.matches('.pl-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
       if (!s.on) s.on = now; else if (now - s.on > 90) e.classList.add('ng'); // Apple's is up before ours goes
     }
     const msg = JSON.stringify(items); if (msg !== sent) { sent = msg; native.postMessage(items); }
   };
-  window.nativeGlass = (id, part) => (part < 0 ? els[id] : $$('button', els[id])[part])?.click();
+  window.nativeGlassLost = () => { lost = true; }; // the app did not find the scrolling view: those controls stay ours
+  window.nativeGlass = (id, part) => part === -2 ? manageQuick(+els[id].dataset.slot) : (part < 0 ? els[id] : $$('button', els[id])[part])?.click();
   new MutationObserver(() => { queued ||= requestAnimationFrame(sync); }).observe(device, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'dir', 'data-theme', 'aria-selected', 'aria-pressed'] });
   setInterval(sync, 100);
 })();
