@@ -1,6 +1,9 @@
 // CI only: on an Android 15 emulator, checks that the page ends exactly above the three buttons, and uses the full screen with gestures.
 import { execSync } from 'node:child_process';
-const APP = 'com.sabaafrican.prototype.wallet', sh = c => execSync(c, { encoding: 'utf8', timeout: 60e3 }).trim(), wait = ms => new Promise(r => setTimeout(r, ms));
+const APP = 'com.sabaafrican.prototype.wallet', run = c => execSync(c, { encoding: 'utf8', timeout: 60e3 }).trim(), wait = ms => new Promise(r => setTimeout(r, ms));
+const sh = c => { // the emulator drops the line now and then ("error: closed", "device offline"): wait for it and ask again
+  for (let i = 0; ; i++) try { return run(c); } catch (e) { if (i > 5 || !/closed|offline|no devices|not found/.test(e.stderr || '')) throw e; console.log(`::notice title=line dropped::${c}`); execSync('sleep 8; adb wait-for-device', { timeout: 90e3 }); }
+};
 async function page(expression) {
   const pid = sh(`adb shell pidof ${APP}`); sh(`adb forward tcp:9222 localabstract:webview_devtools_remote_${pid}`);
   const [t] = await (await fetch('http://127.0.0.1:9222/json')).json(), ws = new WebSocket(t.webSocketDebuggerUrl);
