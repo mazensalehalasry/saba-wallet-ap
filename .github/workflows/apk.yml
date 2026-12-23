@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: capacitor/package.json }
       - run: npm install --no-audit --no-fund
       - run: npx cap add android
       - run: sh android-nav.sh # keep the app above the three system buttons
@@ -23,7 +23,8 @@ jobs:
       - name: Build
         working-directory: capacitor/android
         run: |
-          chmod +x gradlew
+          chmod +x gradlew; mkdir -p ~/.gradle/init.d # Google's mirror of Maven Central first: Central itself refused the build twice (429, 23-12)
+          echo 'allprojects { def m = "https://maven-central.storage-download.googleapis.com/maven2/"; buildscript.repositories { maven { url m } }; repositories { maven { url m } } }' > ~/.gradle/init.d/mirror.gradle
           for n in 1 2 3; do ./gradlew assembleDebug --no-daemon -q 2> err.txt && exit 0; sleep 60; done # Maven Central sometimes answers 429 (23-12)
           echo "::error title=gradle::$(tail -c 3000 err.txt | tr '\n' ' ')"; exit 1
       - uses: actions/upload-artifact@v4
