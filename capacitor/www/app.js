@@ -1526,6 +1526,52 @@ if (current) placeTabbar(Object.keys(screens).find(k => screens[k] === current))
 // the tab order flips with the language (RTL/LTR): move the indicator back under the current tab
 new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] === current); if (k) placeTabbar(k); }).observe($('#device'), { attributes: true, attributeFilter: ['dir'] });
 
+/* Glass touch on iPhone (user 23-12), like Apple's interactive glass: it swells under the finger, leans and stretches towards it,
+   lights up where it is touched, and wobbles back when let go. A real spring, so a quick tap also bounces. Android keeps its own press. */
+(() => {
+  const GLASS = '.tabbar, .pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *';
+  const live = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)'), soft = (v, max) => max * Math.tanh(v / (max * 4)); let raf = 0, last = 0, held = null;
+  const step = now => {
+    const dt = Math.min(.032, (now - last) / 1000 || .016); last = now;
+    for (const [el, s] of live) {
+      let rest = true;
+      for (const n of 2 * dt > .02 ? [dt / 2, dt / 2] : [dt]) for (const k of ['g', 'x', 'y']) { const p = s[k]; p.v += (420 * (p.to - p.at) - 12 * p.v) * n; p.at += p.v * n; }
+      for (const k of ['g', 'x', 'y']) { const p = s[k]; if (Math.abs(p.to - p.at) > .002 || Math.abs(p.v) > .02) rest = false; }
+      if (rest && !s.down) { el.style.scale = el.style.translate = ''; live.delete(el); continue; }
+      const px = Math.abs(s.x.at) / el.offsetWidth, py = Math.abs(s.y.at) / el.offsetHeight; // pulled one way: longer that way, thinner the other
+      el.style.scale = `${(1 + s.g.at + px - py * .5).toFixed(4)} ${(1 + s.g.at + py - px * .5).toFixed(4)}`; el.style.translate = `${s.x.at.toFixed(2)}px ${s.y.at.toFixed(2)}px`;
+    }
+    raf = live.size ? requestAnimationFrame(step) : 0;
+  };
+  const glow = (el, e) => { const r = el.getBoundingClientRect(), i = el.querySelector(':scope > .gl-glow'); if (!i) return; i.style.setProperty('--gx', (e.clientX - r.left) / r.width * 100 + '%'); i.style.setProperty('--gy', (e.clientY - r.top) / r.height * 100 + '%'); };
+  // the tab capsule goes with the finger; letting go on another tab opens it
+  const under = e => { const all = $$('button', tabbar); return all.reduce((a, b) => { const d = x => { const r = x.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - e.clientX); }; return d(b) < d(a) ? b : a; }); };
+  const lens = e => { const b = under(e), r = tabbar.getBoundingClientRect(), k = r.width / tabbar.offsetWidth, w = b.offsetWidth, x = (e.clientX - r.left) / k - w / 2;
+    $$('button', tabbar).forEach(q => q.classList.toggle('near', q === b)); tbInd.style.width = w + 'px'; tbInd.style.transform = `translateX(${Math.max(6, Math.min(tabbar.offsetWidth - w - 6, x))}px) scale(1.1, 1.16)`; return b; };
+  const home = () => { const k = Object.keys(TABS).find(n => screens[n] === current), b = k && $(TABS[k], tabbar); if (b) { tbInd.style.width = b.offsetWidth + 'px'; tbInd.style.transform = `translateX(${b.offsetLeft}px)`; } };
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest?.(GLASS); if (!el || held || device.dataset.os !== 'ios' || calm.matches) return;
+    const s = live.get(el) || { g: { at: 0, v: 0 }, x: { at: 0, v: 0 }, y: { at: 0, v: 0 } }; s.down = true; s.g.to = Math.min(.18, 12 / el.offsetWidth); s.x.to = s.y.to = 0; live.set(el, s);
+    held = { el, s, id: e.pointerId, x: e.clientX, y: e.clientY, tab: el === tabbar ? e.target.closest('button') : null };
+    el.querySelector(':scope > .gl-glow')?.remove(); const i = document.createElement('i'); i.className = 'gl-glow'; i.setAttribute('aria-hidden', 'true'); el.append(i); glow(el, e); void i.offsetWidth; i.classList.add('on');
+    if (el === tabbar) { tabbar.classList.add('held'); lens(e); }
+    if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+  }, { capture: true, passive: true });
+  document.addEventListener('pointermove', e => {
+    if (!held || e.pointerId !== held.id) return; const { el, s } = held; s.x.to = soft(e.clientX - held.x, el === tabbar ? 5 : 8); s.y.to = soft(e.clientY - held.y, el === tabbar ? 5 : 8); glow(el, e); if (el === tabbar) lens(e);
+  }, { capture: true, passive: true });
+  const drop = e => {
+    if (!held || e.pointerId !== held.id) return; const { el, s, tab } = held; held = null; s.down = false; s.g.to = s.x.to = s.y.to = 0; // a tap shorter than the swell still shows it
+    if (s.g.at < .05) s.g.v += 1.6;
+    const i = el.querySelector(':scope > .gl-glow'); if (i) { i.classList.remove('on'); setTimeout(() => i.remove(), 400); }
+    if (el !== tabbar) return;
+    const r = tabbar.getBoundingClientRect(), b = under(e), ok = e.type === 'pointerup' && e.clientY > r.top - 24 && e.clientY < r.bottom + 24;
+    tabbar.classList.remove('held'); $$('.near', tabbar).forEach(q => q.classList.remove('near')); home();
+    if (ok && b !== tab) b.click(); // same tab: the browser's own click does it
+  };
+  for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, drop, { capture: true, passive: true });
+})();
+
 /* Pull to refresh on home (user 22-12): pull down at the top, let go past 64 px, the logo's bills wave while it refreshes. */
 const hs = $('#homeScroll'), ptr = document.createElement('div');
 ptr.className = 'ptr'; ptr.setAttribute('aria-hidden', 'true'); ptr.append($('.splash .bills').cloneNode(true)); screens.home.append(ptr);

@@ -20,6 +20,16 @@ class SabaViewController: CAPBridgeViewController {
         }
         return view
     }
+
+    // WebKit draws each glass element in a SwiftUI view, and SwiftUI keeps its content out of the safe area: glass under the status bar or over the
+    // home bar came out cut, with its icon pushed aside. The page already leaves that room itself, so the page gets no safe area.
+    func fillScreen() {
+        guard let w = view.window?.safeAreaInsets else { return }
+        let none = UIEdgeInsets(top: -w.top, left: -w.left, bottom: -w.bottom, right: -w.right)
+        if additionalSafeAreaInsets != none { additionalSafeAreaInsets = none }
+    }
+    override func viewSafeAreaInsetsDidChange() { super.viewSafeAreaInsetsDidChange(); fillScreen() }
+    override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); fillScreen() }
 }
 SWIFT
 sed -i '' 's/customClass="CAPBridgeViewController" customModule="Capacitor"/customClass="SabaViewController" customModule="App" customModuleProvider="target"/' Base.lproj/Main.storyboard

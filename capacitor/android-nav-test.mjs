@@ -9,6 +9,10 @@ async function page(expression) {
   ws.close(); return r.result.result.value;
 }
 let bad = 0;
+process.on('uncaughtException', e => { // say why in the summary, not only in the log
+  let log = ''; try { log = sh(`adb logcat -d -t 400 | grep -iE "FATAL|AndroidRuntime|${APP}" | tail -12`); } catch {}
+  console.log(`::error title=nav test::${(e.stack + ' || ' + (e.stderr || '') + ' || ' + log).replace(/\s+/g, ' ').slice(0, 3500)}`); process.exit(1);
+});
 for (const [mode, buttons] of [['threebutton', true], ['gestural', false]]) {
   sh(`adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.${mode}`); await wait(6000);
   sh(`adb shell am force-stop ${APP}`); sh(`adb shell am start -W -n ${APP}/.MainActivity`); await wait(15000);

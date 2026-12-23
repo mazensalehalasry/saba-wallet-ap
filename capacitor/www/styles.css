@@ -1637,6 +1637,7 @@ html.app .statusbar > * { visibility: hidden; }
   #device[data-os="ios"] :is(.tabbar, .pl-seg, .pl-btn, .pl-layers, .pl-slide, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *) {
     -apple-visual-effect: -apple-system-glass-material; color-scheme: light;
     background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  #device[data-os="ios"] :is(.tabbar, .pl-seg, .pl-btn, .pl-layers, .pl-slide, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *)::before, #device[data-os="ios"] :is(.tabbar, .pl-seg, .pl-btn, .pl-layers, .pl-slide, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *)::after { background: none !important; box-shadow: none !important; } /* our own rim made a second ring on Apple's glass */
   #device[data-os="ios"][data-theme="dark"] :is(.tabbar, .pl-seg, .pl-btn, .pl-layers, .pl-slide, .icon-btn, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *),
   #device[data-os="ios"] :is(.home-hero, .home-top, .scan-screen) :is(.profile-pill, .glass-actions button, .icon-btn, .back, .scan-tools button) { color-scheme: dark; } /* white icons on the teal header and the camera */
   #device[data-os="ios"] .scan-tools button[aria-pressed="true"] { background: rgba(192,152,51,.35) !important; }
@@ -1647,14 +1648,13 @@ html.app, html.app body { touch-action: manipulation; overscroll-behavior: none;
 html.app :is(a, img) { -webkit-user-drag: none; }
 html.app :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 html.app img { -webkit-touch-callout: none; }
-/* the press: glass grows and springs back, the tab icon itself lights up. The moving capsule only marks the current page */
-#device[data-os="ios"] :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *) { transition: scale .4s cubic-bezier(.34,1.6,.5,1); }
-#device[data-os="ios"] :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *):active { transform: none; scale: 1.08; transition-duration: .12s; }
+/* the press: the glass itself moves (app.js, glass touch) and the tab icon lights up */
+#device[data-os="ios"] :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *):active { transform: none; } /* the movement is a spring in app.js (glass touch) */
 .device.device .tabbar button:not(.scan):active { background: none; }
 .tabbar button svg { transition: scale .4s cubic-bezier(.34,1.6,.5,1), color .4s, filter .4s; }
-.device.device .tabbar button:active svg { scale: 1.2; filter: drop-shadow(0 0 7px #6CC3CF); transition-duration: .08s; }
-.device.device .tabbar button:not(.scan):active svg.i { color: #6CC3CF; }
-@media (prefers-reduced-motion: reduce) { #device :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *):active, #device .tabbar button:active svg { scale: 1; } }
+.device.device .tabbar button:is(:active, .near) svg { scale: 1.2; filter: drop-shadow(0 0 7px #6CC3CF); transition-duration: .08s; }
+.device.device .tabbar button:not(.scan):is(:active, .near) svg.i { color: #6CC3CF; }
+@media (prefers-reduced-motion: reduce) { #device :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *):active, #device .tabbar button:is(:active, .near) svg { scale: 1; } }
 
 /* hidden amount (user 23-12): drawn dots, on the middle line of the text beside them, sized with it */
 .dots { display: inline-block; width: 2.9em; height: .3em; vertical-align: .22em; background: radial-gradient(circle closest-side, currentColor 92%, transparent) 0 0 / calc(100% / 6) 100%; }
@@ -1821,3 +1821,14 @@ html.app.dev-on .statusbar > * { visibility: visible; }
 .card-btns { display: flex; gap: 10px; margin-top: 12px; } .device .card-btns .btn { flex: 1; min-width: 0; height: 50px; margin: 0; padding: 0 10px; font-size: 15px; white-space: nowrap; text-decoration: none; } .card-btns .btn svg.i { width: 20px; height: 20px; }
 .rc-rows > div:has(.card16) .rc-code { font-size: 17px; letter-spacing: .3px; font-variant-numeric: tabular-nums; }
 .sheet .nt-rows:has(.card16) { background: none; padding-block: 6px; } .sheet .nt-rows:has(.card16)::before { content: none; } /* a single row needs no tear line */
+
+/* glass touch on iPhone (23-12): light under the finger; the tab capsule lifts and follows it */
+.gl-glow { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; background: radial-gradient(circle 60px at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.38), transparent); }
+.gl-glow.on { opacity: 1; transition-duration: .1s; } .device[data-theme="light"] .tabbar .gl-glow { background: radial-gradient(circle 70px at var(--gx, 50%) var(--gy, 50%), rgba(0,104,120,.16), transparent); }
+#device[data-os="ios"] .tabbar { touch-action: none; }
+#device[data-os="ios"] .tabbar button svg { filter: none !important; } /* a shadow inside Apple's glass swelled the bar into a box */
+.tabbar .tb-ind { transition: transform .42s cubic-bezier(.34,1.3,.5,1), width .42s cubic-bezier(.34,1.3,.5,1), opacity .2s; }
+.tabbar.held .tb-ind { transition: transform .16s ease-out, width .16s ease-out; }
+/* drawings in the middle of their button (23-12): a bare svg sat on the text line, 3 px too high */
+.keypad svg { display: block; margin: auto; } .avatar-edit { padding: 0; }
+.device.device[data-theme="light"] .tabbar button:not(.scan):is(:active, .near) svg.i { color: var(--teal); } /* the pale tone faded on the light capsule */
