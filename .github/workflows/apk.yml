@@ -39,7 +39,7 @@ jobs:
         with: { name: saba-wallet-apk }
       - name: Test on the emulator
         run: |
-          sudo chmod 666 /dev/kvm; export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin
+          sudo chmod 666 /dev/kvm; export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME; export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin
           IMG='system-images;android-35;google_apis;x86_64'
           yes | sdkmanager --install "$IMG" emulator platform-tools > /dev/null; echo no | avdmanager create avd -n t -k "$IMG" -d pixel_7
           emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emu.txt 2>&1 &
