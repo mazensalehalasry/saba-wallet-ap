@@ -273,7 +273,7 @@ h2 { font-size: 20px; font-weight: 400; }
 .ads-dots button { position: relative; } .ads-dots button::after { content: ""; position: absolute; inset: -19px -6px; }
 
 /* ===== Icon system (Icons/): sprite icons take the text colour; gold accent where set ===== */
-svg.i { width: 24px; height: 24px; stroke: none; fill: none; color: inherit; }
+svg.i { width: 24px; height: 24px; stroke: none; fill: none; color: inherit; overflow: visible; /* a rounded tinted icon must not clip its own drawing */ }
 .glass-actions svg.i { width: 28px; height: 28px; --icon-accent: #C09833; }
 .services i svg.i { width: 22px; height: 22px; color: #fff; --icon-accent: #C09833; }
 .tabbar svg.i { width: 24px; height: 24px; }
@@ -955,9 +955,9 @@ b, strong { font-weight: 500; }
 /* biometric confirm waits for a tap */
 .bioc-art { border-radius: 28px; }
 .bioc-art.idle .scanline { display: none; }
-.bioc-art.idle { animation: bioInvite 1.8s ease-in-out infinite; }
-@keyframes bioInvite { 0%, 100% { box-shadow: 0 0 0 0 rgba(0,104,120,.28); } 50% { box-shadow: 0 0 0 12px rgba(0,104,120,0); } }
-@media (prefers-reduced-motion: reduce) { .bioc-art.idle { animation: none; } }
+.bioc-art.idle svg { animation: bioInvite 2.4s ease-in-out infinite; } /* the icon breathes softly, nothing moves around it (user 23-12) */
+@keyframes bioInvite { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .bioc-art.idle svg { animation: none; } }
 
 /* tab bar: a little thinner, hides while reading down (22-12) */
 .tabbar { height: 62px !important; padding: 6px !important; border-radius: 31px !important;
@@ -1364,7 +1364,6 @@ a.icon-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; 
 .rc-amt { margin-top: 2px; }
 .rc-amt b { font-size: 34px !important; }
 .rc-amt b small { font-size: 22px; }
-.sheet .btn.rc-back { height: 44px; width: auto; min-width: 148px; padding: 0 28px; align-self: center; font-size: 15px; margin-top: 14px; border-radius: 99px; }
 /* Home: 10 recent rows, then a full-history button (user 22-12) */
 .recent .btn.recent-all { margin-top: 12px; height: 48px; font-size: 15px; }
 .recent .btn.recent-all svg.i { width: 18px; height: 18px; }
@@ -1384,18 +1383,241 @@ html.app .statusbar > * { visibility: hidden; }
 /* ===== Android (user 22-12): same layout and functions, Material-style flat surfaces instead of Liquid Glass.
    No backdrop blur or SVG refraction (the slow part on Android); iOS keeps the glass. ===== */
 .device[data-os="android"] *, .device[data-os="android"] *::before, .device[data-os="android"] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* light teal tints instead of grey (user 23-12): --an-hero on the teal header, --an-ctl for controls and the bottom bar */
+.device[data-os="android"] { --an-hero: #0C606C; --an-press: #17727F; --an-ctl: #EDF6F7; --an-bar: #F5FAFB; }
+.device[data-os="android"][data-theme="dark"] { --an-hero: #174850; --an-press: #205C66; --an-ctl: #13333A; --an-bar: #102A30;
+  --bg-surface: #0D2024; --bg-elevated: #132C31; --bg-brand-subtle: #13333A; --border: #1D3F46; --hair-d: rgba(108,195,207,.16); }
 /* specular sheens and lens rims off */
 .device[data-os="android"] :is(.tabbar, .back, .icon-btn, .glass-actions button, .profile-pill)::before,
 .device[data-os="android"] :is(.tabbar, .back, .icon-btn, .glass-actions button, .profile-pill)::after { display: none !important; }
 /* bottom bar: solid surface with Material elevation */
-.device[data-os="android"] .tabbar { background: var(--bg-surface) !important; box-shadow: 0 2px 6px rgba(0,40,48,.10), 0 10px 24px -8px rgba(0,40,48,.28) !important; }
+.device[data-os="android"] .tabbar { background: var(--an-bar) !important; box-shadow: 0 2px 6px rgba(0,40,48,.10), 0 10px 24px -8px rgba(0,40,48,.28) !important; }
 .device[data-os="android"][data-theme="dark"] .tabbar { box-shadow: 0 10px 24px -8px rgba(0,0,0,.6) !important; }
-/* controls on the teal hero: flat white tint, no glow */
-.device[data-os="android"] :is(.glass-actions button, .profile-pill, :is(.home-hero, .home-top) .icon-btn, .scan-tools button) { background: rgba(255,255,255,.13) !important; box-shadow: none !important; }
+/* controls on the teal hero: flat teal tint, no glow */
+.device[data-os="android"] :is(.glass-actions button, .profile-pill, :is(.home-hero, .home-top) .icon-btn, .scan-tools button) { background: var(--an-hero) !important; box-shadow: none !important; }
+.device[data-os="android"] :is(.glass-actions button, .profile-pill, :is(.home-hero, .home-top) .icon-btn, .scan-tools button):active { background: var(--an-press) !important; }
 /* back and header buttons on light pages: solid surface with a hairline */
-.device[data-os="android"] :is(.form .back, .svc-head .back, .bar .icon-btn, .lang-pill) { background: var(--bg-surface) !important; box-shadow: 0 0 0 1px var(--border), 0 2px 6px -2px rgba(0,40,48,.18) !important; }
+.device[data-os="android"] :is(.form .back, .svc-head .back, .bar .icon-btn, .lang-pill) { background: var(--an-ctl) !important; box-shadow: 0 0 0 1px var(--border) !important; }
 /* home status bar band: solid hero colour */
-.device[data-os="android"]:has(.home.active) .statusbar { background: var(--teal-900); }
+.device[data-os="android"]:has(.home.active) .statusbar { background: #004651; }
 .device[data-os="android"][data-theme="dark"]:has(.home.active) .statusbar { background: #0E2A2F; }
 /* branches & ATMs map controls: solid cards */
-.device[data-os="android"] :is(.pl-btn, .pl-seg, .pl-layers, .pl-slide, .pin-name) { background: var(--bg-surface) !important; }
+.device[data-os="android"] :is(.pl-btn, .pl-seg, .pl-layers, .pl-slide, .pin:not(.on) .pin-name) { background: var(--bg-surface) !important; }
+/* the same tint on the remaining glass controls: period and map switches, zoom, layers, QR (user 23-12) */
+.device.device[data-os="android"] :is(.pl-top .back.pl-btn, .pl-seg, .pl-zoom > button, .pl-layers, .acct .icon-btn) { background: var(--an-bar) !important; box-shadow: 0 0 0 1px var(--border), 0 2px 8px -3px rgba(0,40,48,.25) !important; }
+.device.device[data-os="android"] :is(.pl-btn, .pl-seg, .pl-zoom > button, .acct .icon-btn):is(button):active { background: var(--an-ctl) !important; }
+
+/* Login page from the user's sketch (23-12): emblem, welcome, two pill fields with the label inside, login + fingerprint, help at the bottom */
+.lg .a-body { padding-top: 0; }
+.lg:not(.su) #signinBack { display: none; } .lg:not(.su) .a-top { justify-content: flex-end; }
+.lg-head { text-align: center; margin: 0 0 32px; padding-top: 4px; }
+.lg-logo { height: 54px; width: auto; margin: 0 auto 44px; } .device[data-theme="light"] .lg-logo.logo-color, .device[data-theme="dark"] .lg-logo.logo-white { display: block; }
+.lg-head .a-p { margin-top: 6px; }
+.lg-form { margin: 0 0 auto; }
+.lg .a-phone { margin-top: 0; height: 54px; border-radius: 27px; padding: 0 22px; border-color: var(--border); }
+.lg .lg-pin { margin-top: 14px; }
+.device[dir="rtl"] .lg .lg-pin { direction: rtl; }
+.lg-pin > svg.i { width: 24px; height: 24px; flex: none; color: var(--icon); --icon-accent: var(--gold); }
+.lg-in { position: relative; flex: 1; min-width: 0; height: 100%; }
+.lg-in input { width: 100%; padding: 0; font-size: 19px !important; }
+.lg-in label { position: absolute; inset-inline: 0; white-space: nowrap; top: 50%; transform: translateY(-50%); font-size: 16px; line-height: 1.3; color: var(--text-2); pointer-events: none; transition: opacity .12s; }
+.lg-in input:not(:placeholder-shown) + label { opacity: 0; } /* the name leaves once you type; still read by screen readers */
+.lg-pin input { letter-spacing: .3em; }
+.lg-eye { width: 44px; height: 44px; margin-inline-end: -12px; flex: none; display: grid; place-items: center; color: var(--text-2); } .lg-eye svg.i { width: 22px; height: 22px; }
+.lg .helper { margin: 8px 22px 0; } .lg:not(.su) #phoneHelp:not(.danger) { display: none; }
+.lg-links { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 6px 0; min-height: 44px; }
+.lg-links .check { align-items: center; font-size: 14px; min-height: 44px; } .lg-links .check .box { width: 22px; height: 22px; } .lg-links .check .box svg.i { width: 15px; height: 15px; }
+.lg-links .link { font-size: 14px; min-height: 44px; white-space: nowrap; }
+.device[dir="ltr"] .lg .cc { padding-left: 0; }
+.lg-act { display: flex; gap: 12px; margin-top: 14px; }
+.lg-act .btn { flex: 1; height: 54px; border-radius: 27px; font-weight: 500; }
+.lg-bio { width: 54px; height: 54px; flex: none; border-radius: 29px; display: grid; place-items: center; background: var(--bg-brand-subtle); color: var(--text-brand); --icon-accent: var(--gold); }
+.lg-bio svg.i { width: 28px; height: 28px; } .lg-bio:active { transform: scale(.96); }
+.lg :is(.lg-bio, .lg-eye, .lg-help button, .lg-help a):focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.lg .a-switch { margin-bottom: 14px; }
+.lg-help { display: flex; justify-content: center; gap: 16px; }
+.lg-help > * { display: flex; align-items: center; justify-content: center; width: 50px; height: 50px; border-radius: 25px; border: 1px solid var(--border); color: var(--text) !important; text-decoration: none; }
+.lg-help svg.i { width: 23px; height: 23px; color: var(--icon); --icon-accent: var(--gold); } .lg-help > :active { background: var(--bg-brand-subtle); }
+.lg .fine { margin: 0; font-size: 12px; } .lg .fine a { color: var(--text-brand); text-decoration: none; }
+.lg.su :is(.lg-pin, #loginPinErr, .lg-links, .lg-bio, .lg-help, .fine) { display: none; } .lg.su .lg-act { margin-top: 22px; }
+.q-rows { margin-top: 18px; } .q-rows .row:first-child { border-top: 0; }
+@media (max-height: 700px) { .lg-logo { height: 44px; margin-bottom: 14px; } .lg .a-switch { margin-bottom: 4px; } .lg-head { margin-bottom: 16px; } .lg .a-h { font-size: 25px; } .lg .a-foot { gap: 6px; padding-top: 6px; }
+  .lg .a-phone { height: 50px; } .lg .lg-pin { margin-top: 10px; }
+  .lg-links { margin-top: 2px; } .lg-act { margin-top: 4px; } .lg-act .btn, .lg-bio { height: 52px; } .lg-bio { width: 52px; } .lg-help > * { width: 44px; height: 44px; } }
+/* login page: smaller icons, quieter surfaces (user 23-12) */
+.lg .a-chip { height: 44px; padding: 0 6px; border: 0; font-size: 13px; color: var(--text-2); } .lg .a-chip svg.i { width: 16px; height: 16px; }
+.lg .a-h { font-size: 25px; } .lg-head .a-p { font-size: 15px; }
+.lg .a-phone { gap: 12px; } .lg .a-phone { border-width: 1px; } .lg .a-phone:not(:focus-within, .invalid) { border-color: rgba(90,105,110,.16); } .device[data-theme="dark"] .lg .a-phone:not(:focus-within, .invalid) { border-color: rgba(200,212,215,.13); } .device .lg .a-phone:focus-within:not(.invalid) { border-color: var(--text-brand); } .lg .a-phone .cc { font-size: 16px; height: 22px; } .lg .a-phone .cc img { width: 20px; height: 14px; }
+.lg-in label { font-size: 15px; } .lg-in input { font-size: 17px !important; }
+.lg-pin > svg.i { width: 19px; height: 19px; } .lg-eye svg.i { width: 18px; height: 18px; }
+.lg-links .check .box { width: 18px; height: 18px; border-width: 1.5px; } .lg-links .check .box svg.i { width: 12px; height: 12px; } .lg-links :is(.check, .link) { font-size: 13px; }
+.lg-bio svg.i { width: 22px; height: 22px; }
+.lg-help > * { width: 44px; height: 44px; border: 0; background: var(--bg-brand-subtle); } .lg-help svg.i { width: 19px; height: 19px; }
+/* login page: tighter links row, one-line legal text (user 23-12) */
+.lg-links { margin-top: 2px; min-height: 36px; } .lg-links :is(.check, .link) { font-size: 12.5px; min-height: 36px; } .lg-links .check { gap: 7px; }
+.lg-links .check .box { width: 16px; height: 16px; border-radius: 5px; } .lg-links .check .box svg.i { width: 11px; height: 11px; }
+.lg-act { margin-top: 6px; }
+.lg .fine { font-size: 11px; white-space: nowrap; letter-spacing: 0; }
+/* the login field design on every screen before login (user 23-12): pill, faint outline, name inside until something is typed */
+.a .reg-step, .a .fields { gap: 12px; } .a .reg-step > .a-p { margin-bottom: 12px; }
+.a .f { gap: 8px; } .a .two { gap: 10px; }
+.device .a :is(.f-box, .seg) { height: 54px; border-radius: 27px; background: var(--bg-app); border: 1px solid rgba(90,105,110,.16); box-shadow: none; }
+.device[data-theme="dark"] .a :is(.f-box, .seg) { background: var(--bg-surface); border-color: rgba(200,212,215,.13); }
+.device .a .f-box { padding: 0 20px; gap: 12px; } .a .f-box svg.i { width: 19px; height: 19px; } .a .f-box select + svg.i { width: 16px; height: 16px; }
+.device .a .f-box:focus-within { border-color: var(--text-brand); background: var(--bg-surface); }
+.device .a .f.err :is(.f-box, .seg) { border-color: var(--error); }
+.device .a .seg button { border-radius: 22px; font-size: 15px; }
+.a .f > .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the two choices speak for themselves; kept for screen readers */
+.a .f:has(> .f-box) > label { position: absolute; z-index: 1; top: 0; height: 54px; line-height: 54px; inset-inline-start: 52px; inset-inline-end: 20px; overflow: hidden; white-space: nowrap; font-size: 15px; color: var(--text-2); pointer-events: none; transition: opacity .12s; }
+.a .two .f:has(> .f-box) > label { inset-inline: 20px 8px; font-size: 14px; }
+.a .f:has(.f-box input:not([type=date]):not(:placeholder-shown), .f-box select:valid) > label { opacity: 0; }
+/* a date keeps its name, small, once filled: issue and expiry would look the same without it */
+.a .f-box input[type=date]:invalid:not(:focus)::-webkit-datetime-edit { opacity: 0; }
+.a .f:has(input[type=date]:is(:focus, :valid)) > label { height: 26px; line-height: 30px; font-size: 11px; }
+.a .f-box input[type=date]:is(:focus, :valid) { padding-top: 14px; font-size: 15px; }
+.a .f-err { margin-inline-start: 20px; }
+.device .a-body .otp span { border: 1px solid rgba(90,105,110,.16); border-radius: 18px; } .device[data-theme="dark"] .a-body .otp span { border-color: rgba(200,212,215,.13); }
+.device .a-body .otp span.filled { border-color: var(--text-brand); } .device .a-body .otp span.cur { border-color: var(--gold); } .device .a-body .otp.ok span { border-color: var(--success); }
+@media (max-width: 380px) { .lg .fine { font-size: 10px; } .a .two .f:has(> .f-box) > label { inset-inline: 16px 4px; font-size: 13px; } .device .a .two .f-box { padding: 0 16px; } }
+.device[dir="rtl"] .a input[type=date]::-webkit-datetime-edit { text-align: right; }
+.a input[type=date]::-webkit-date-and-time-value { text-align: start; } /* iPhone centres it otherwise */
+/* before login: no outline on fields, typed text in regular weight, flat back button on both platforms, one button shape (user 23-12) */
+.device { --fld: #EDF4F5; --fld-on: #DFECEE; } .device[data-theme="dark"] { --fld: #13262A; --fld-on: #1B363B; }
+.device.device .a :is(.a-phone, .f-box, .seg), .device.device .a-body .otp span { background: var(--fld); }
+.device.device.device .a :is(.a-phone, .f-box, .seg) { box-shadow: none; }
+.device.device .a :is(.a-phone, .f-box, .seg):not(.invalid) { border-color: transparent; }
+.device.device .a :is(.a-phone, .f-box):focus-within { background: var(--fld-on); } /* the active field deepens instead of getting an outline */
+.device.device .a .f.err :is(.f-box, .seg), .device.device .a .a-phone.invalid { border-color: var(--error); }
+.device.device .a-body .otp span:not(.filled, .cur) { border-color: transparent; }
+.device .a :is(.a-phone, .f-box) :is(input, select) { font-weight: 400; }
+.device.device .a .back { background: var(--fld) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.device .a .a-foot .btn { height: 54px; border-radius: 27px; font-weight: 500; }
+/* onboarding (user 23-12): two soft circles, teal and gold, drifting slowly behind the three slides. Only transform and opacity move, so it stays smooth on phones. */
+.onboarding :is(.ob-track, .ob-footer) { position: relative; z-index: 1; }
+.orb { position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--c),var(--o)), rgba(var(--c),calc(var(--o) * .86)) 18%, rgba(var(--c),calc(var(--o) * .62)) 36%, rgba(var(--c),calc(var(--o) * .34)) 56%, rgba(var(--c),calc(var(--o) * .12)) 76%, rgba(var(--c),0)); }
+.orb-teal { --c: 126,205,212; --o: .34; width: 147%; aspect-ratio: 1; right: -52.5%; top: -23.7%; }
+.orb-gold { --c: 236,216,112; --o: .34; width: 170%; aspect-ratio: 1; left: -74%; bottom: -20.8%; }
+.onboarding.active .orb-teal { animation: orbA 8.2s ease-in-out infinite; } .onboarding.active .orb-gold { animation: orbB 10s ease-in-out infinite; }
+.device[data-theme="dark"] .orb-teal { --c: 0,130,148; --o: .26; } .device[data-theme="dark"] .orb-gold { --c: 192,152,51; --o: .13; }
+@keyframes orbA { 0%, 100% { transform: translate3d(0,0,0) scale(1); } 33% { transform: translate3d(-17%,9%,0) scale(1.1); } 66% { transform: translate3d(-7%,19%,0) scale(.95); } }
+@keyframes orbB { 0%, 100% { transform: translate3d(0,0,0) scale(1); } 33% { transform: translate3d(15%,-10%,0) scale(1.08); } 66% { transform: translate3d(20%,3%,0) scale(.94); } }
+@media (prefers-reduced-motion: reduce) { .onboarding.active .orb { animation: none; } }
+.device[data-theme="light"] .onboarding { background: #fff; }
+/* one button shape before login (user 23-12): onboarding and pop-ups match the login pill; Next carries a small arrow that follows the reading direction */
+.device .onboarding .ob-footer .btn, .device:has(.screen.a.active) .sheet .btn { height: 54px; border-radius: 27px; font-weight: 500; }
+#obNext::after { content: ""; width: 18px; height: 18px; background: currentColor; --ar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E"); -webkit-mask: var(--ar) center / contain no-repeat; mask: var(--ar) center / contain no-repeat; }
+.device[dir="rtl"] #obNext::after { transform: scaleX(-1); }
+.ob-track { touch-action: pan-y; } .ob-art img { pointer-events: none; } /* a sideways swipe belongs to the slides, not to the browser's scroll or image drag */
+/* login (user 23-12): the same two circles, quieter than on onboarding so the fields stay first */
+.lg { isolation: isolate; } .lg .orb { z-index: -1; }
+.lg .orb-teal { --o: .24; } .lg .orb-gold { --o: .22; }
+.device[data-theme="dark"] .lg .orb-teal { --o: .2; } .device[data-theme="dark"] .lg .orb-gold { --o: .1; }
+.lg.active .orb-teal { animation: orbA 8.2s ease-in-out infinite; } .lg.active .orb-gold { animation: orbB 10s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .lg.active .orb { animation: none; } }
+/* login on iPhone (user 23-12): the app's own Liquid Glass. Round buttons use the lens of the map's back button, the pill uses the app's pill recipe, the main button is teal glass like the map switch. Android stays flat. */
+.device .lg .a-chip { height: 44px; padding: 0 14px; background: var(--bg-brand-subtle); color: var(--text-brand); }
+.device[data-os="ios"] .lg .lg-help > * { width: 48px; height: 48px; }
+.device.device[data-os="ios"] .lg :is(.lg-bio, .lg-help > *, .a-chip, .back) { background: rgba(255,255,255,.30) !important; border: 0; transition: transform .2s;
+  -webkit-backdrop-filter: blur(8px) saturate(1.8) !important; backdrop-filter: blur(8px) saturate(1.8) !important;
+  box-shadow: inset 1.2px 1.2px 0 rgba(255,255,255,.95), inset -1px -1px 0 rgba(255,255,255,.35), inset 0 -7px 12px -5px rgba(0,104,120,.20), inset 0 0 12px rgba(0,104,120,.07), 0 0 0 .5px rgba(0,52,60,.12), 0 8px 22px -12px rgba(0,40,48,.45) !important; }
+.device.device[data-os="ios"] .lg .lg-help > * { backdrop-filter: url(#lgBtn) saturate(1.8) brightness(1.04) !important; }
+.device.device[data-os="ios"] .lg .lg-bio { backdrop-filter: url(#lgBio) saturate(1.8) brightness(1.04) !important; }
+.device.device[data-os="ios"][data-theme="dark"] .lg :is(.lg-bio, .lg-help > *, .a-chip, .back) { background: rgba(255,255,255,.08) !important;
+  box-shadow: inset 1.2px 1.2px 0 rgba(255,255,255,.40), inset -1px -1px 0 rgba(255,255,255,.10), inset 0 0 14px rgba(255,255,255,.06), 0 8px 22px -12px rgba(0,0,0,.7) !important; }
+.device[data-os="ios"] .lg .lg-act .btn { background: var(--teal); box-shadow: inset 1px 1px 0 rgba(255,255,255,.45), inset -1px -1px 0 rgba(255,255,255,.14), inset 0 0 8px rgba(255,255,255,.10), 0 8px 18px -10px rgba(0,52,60,.6); }
+.device[data-os="ios"] .lg :is(.lg-bio, .lg-help > *, .a-chip, .back):active { transform: scale(1.06); }
+.device .lg .a-body { margin-inline: -24px; padding-inline: 24px; } /* room for the button shadow */
+/* create / confirm PIN: everything centred, like the PIN login screen (user 23-12) */
+[data-screen="pin"] .a-body { align-items: center; text-align: center; }
+/* branches: room under the cards so their shadow is not cut by the slider edge; before login there is no tab bar, so the card sits at the bottom (user 23-12) */
+.pl-track { padding-bottom: 36px; margin-bottom: -26px; }
+[data-screen="places"].no-tabs .pl-card { bottom: 22px !important; }
+
+/* Idle lock (user 23-12): pop-up over the blurred page */
+.device.locked > :not(#lockWrap, .statusbar), .device.veil > :not(#lockWrap, .statusbar) { filter: blur(22px); }
+#lockWrap { z-index: 60; }
+.lock { text-align: center; align-items: center; padding-top: 28px; }
+.lock::before { display: none; } /* no handle: it cannot be dragged away */
+.lock h2 { margin-top: 12px; font-weight: 600; }
+.lock .lock-num { margin-top: 2px; font-size: 15px; }
+.lock .lock-why { margin-top: 6px; font-size: 14px; }
+.lock .btn { width: 100%; } .lock .btn svg.i { width: 20px; height: 20px; }
+.lock-bio, .lock-pin { width: 100%; }
+#lockWrap[data-mode="pin"] .lock-bio, #lockWrap[data-mode="bio"] .lock-pin { display: none; }
+.lock .bioc-art { display: block; width: 88px; height: 88px; margin: 24px auto 14px; } .lock .bioc-hint { margin-bottom: 8px; }
+.lock .pin-dots { margin-top: 22px; } .lock .msg { justify-content: center; margin-top: 10px; }
+.lock .keypad { margin-top: 14px; gap: 2px 0; padding: 0; } .lock .keypad button { height: 54px; }
+.device:is(.locked, .veil) .statusbar { background: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; } /* no hard strip above the blur */
+
+/* ===== Version 4 (user 23-12): the before-login field inside the app. Soft fill, no outline, name inside until something is typed, buttons and balance inside the field. ===== */
+.device.device.device :is(.svc-form, .sheet) .f-box, .device.device.device .f-box.search { height: 54px; padding: 0 20px; gap: 12px; border-radius: 27px; background: var(--fld); border: 1px solid transparent; box-shadow: none; }
+.device.device.device :is(.svc-form, .sheet) .f-box:focus-within, .device.device.device .f-box.search:focus-within { background: var(--fld-on); }
+.device.device.device .svc-form .f.err .f-box { border-color: var(--error); }
+:is(.svc-form, .sheet, .f-box.search) .f-box > svg.i, .f-box.search > svg.i { width: 19px; height: 19px; }
+:is(.svc-form, .sheet) .f-box > :is(.acc, select) + svg.i { width: 16px; height: 16px; color: var(--text-2); }
+.device :is(.svc-form, .sheet) .f-box input { padding: 0; font-weight: 400; } .device[dir="rtl"] .svc-form .f-box input[dir="ltr"] { text-align: right; }
+:is(.svc-form, .sheet) .f { position: relative; gap: 8px; }
+:is(.svc-form, .sheet) .f:has(> .f-box) > label { position: absolute; z-index: 1; top: 0; height: 54px; line-height: 54px; inset-inline: 52px 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 400; color: var(--text-2); pointer-events: none; transition: opacity .12s; }
+:is(.svc-form, .sheet) .f:has(.f-box :is(.sq, .unit)) > label { inset-inline-end: 64px; } .svc-form .f:has(.sq + .sq) > label { inset-inline-end: 104px; }
+:is(.svc-form, .sheet) .f:has(.f-box input:not([type=date]):not(:placeholder-shown), .f-box select:valid) > label { opacity: 0; }
+/* a date keeps its name, small, once filled */
+.sheet .f-box input[type=date]:invalid:not(:focus)::-webkit-datetime-edit { opacity: 0; }
+.sheet .f:has(input[type=date]:is(:focus, :valid)) > label { height: 26px; line-height: 30px; font-size: 11px; }
+.sheet .f-box input[type=date]:is(:focus, :valid) { padding-top: 14px; font-size: 15px; }
+.svc-form :is(.f-err, .amt-words) { margin-inline-start: 20px; } .svc-form .amt-words { margin-top: 0; }
+/* buttons inside a field */
+.device.device.device .svc-form .f-box .sq { width: 44px; height: 44px; border: 0; border-radius: 22px; background: none; box-shadow: none; } .device.device.device .svc-form .f-box .sq:active { background: var(--fld-on); }
+.svc-form .f-box .sq:last-child { margin-inline-end: -12px; } .svc-form .f-box .sq + .sq { margin-inline-start: -12px; } .svc-form .f-box .sq svg.i { width: 20px; height: 20px; }
+/* account and its balance share one field */
+.acc { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; } .device .svc-form .acc select { width: 100%; padding: 0 0 18px; font-size: 15px; text-overflow: ellipsis; }
+.acc-sub { position: absolute; bottom: 8px; inset-inline: 0; display: flex; gap: 2px; font-size: 12px; line-height: 1.3; white-space: nowrap; color: var(--text-2); pointer-events: none; } .svc-form .acc-sub .bal { font-size: 12px; line-height: 1.3; }
+.acc-sub span + .bal::before { content: "· "; }
+/* spacing: icon and fields a little lower, more air between them */
+.svc-form .form-ic { flex: none; margin-top: 26px; } .svc-form .fields { gap: 16px; margin-top: 36px; }
+@media (max-height: 700px) { .svc-form .form-ic { margin-top: 12px; } .svc-form .fields { gap: 12px; margin-top: 22px; } }
+/* one button shape in the whole app */
+.device .btn { border-radius: 27px; font-weight: 500; }
+@media (max-width: 360px) { .acc-sub span:has(+ .bal) { display: none; } } /* no room for both: the icon shows the direction */
+.device.device.device :is(.f-box.search, .composer input):not(.sheet *) { background: var(--fld-on); border: 1px solid transparent; box-shadow: none; }
+/* clear sits next to the text; the field's own buttons stay at the end */
+.svc-form .f-box :is(.unit, .sq) { order: 2; } .svc-form .f-box .clear { order: 1; background: none; margin-inline-end: -8px; }
+@media (max-width: 360px) { .svc-form .f-box:has(.sq + .sq) .clear { display: none; } }
+.device .svc-form .suggest { border-radius: 20px; }
+/* middle ground between v3 and the before-login look (user 23-12): v3's page colour, white soft fields, each icon in a tinted circle, more air */
+.svc-form { --fh: 60px; } .svc-form .fields { gap: 12px; }
+.device[data-theme="light"] :is(.svc-form, [data-screen="services"], .chat-screen) { --fld: #fff; --fld-on: #fff; }
+.device.device.device .svc-form .f-box { height: var(--fh); border-radius: 30px; padding-inline: 10px 20px; }
+.device.device.device .svc-form .f:not(.err) .f-box:focus-within, .device.device.device[data-theme="light"] :is(.f-box.search:focus-within, .composer input:focus):not(.sheet *) { border-color: var(--text-brand); }
+.device .svc-form .f-box > svg.i:first-child { box-sizing: border-box; width: 40px; height: 40px; padding: 10px; border-radius: 20px; background: var(--bg-brand-subtle); --icon-accent: var(--gold); }
+.device .svc-form .f:has(> .f-box) > label { height: var(--fh); line-height: var(--fh); inset-inline-start: 63px; }
+.svc-form .acc-sub { bottom: 10px; }
+@media (max-height: 700px) { .svc-form { --fh: 54px; } .svc-form .fields { gap: 10px; } .svc-form .acc-sub { bottom: 8px; } }
+/* faint grey outline instead of a shadow (user 23-12); the active and error fields keep their own colour */
+.device { --fld-line: rgba(90,105,110,.16); } .device[data-theme="dark"] { --fld-line: rgba(200,212,215,.13); }
+.device.device.device.device :is(.svc-form .f:not(.err) .f-box:not(:focus-within), .f-box.search:not(:focus-within), .composer input:not(:focus)):not(.sheet *) { border-color: var(--fld-line); }
+.sum dd:has([data-raw]), .rc-rows dd:has([data-raw]) { min-width: 0; overflow-wrap: anywhere; text-align: end; }
+.svc-form .spacer { flex: 1 0 18px; } /* the button never touches the last field on small phones */
+/* receipt (user 23-12): the buttons stay in place at full size; on a small phone only the paper scrolls */
+.sheet:has(.rc) { overflow: hidden; } .sheet > .rc { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; } .sheet > .rc::-webkit-scrollbar { display: none; }
+.sheet:has(.rc) > :not(.rc) { flex-shrink: 0; }
+.rc-rows div { padding: 5px 0; min-height: 30px; } .rc-rows .copy { width: 28px; height: 28px; margin-block: -4px; } .rc-rows .muted { margin: 0; font-size: inherit; }
+.rc-swap { display: grid; align-items: center; margin-top: 12px; } .rc-swap > * { grid-area: 1 / 1; margin: 0; }
+.rc-swap .share-opts { padding: 0; background: none; box-shadow: none; visibility: hidden; } .rc-swap.sharing .share-opts { visibility: visible; } .rc-swap.sharing .rc-actions { visibility: hidden; }
+.rc-swap .share-opts .row { min-height: 40px; padding: 0 6px; } .rc-swap .share-opts .btn { height: 46px; margin: 0; }
+.sheet .rc { position: relative; } .sheet .rc-head { position: absolute; top: 0; inset-inline-start: 0; } .sheet .rc-done { padding-top: 24px; gap: 8px; }
+.sheet .rc-hero { padding: 10px 16px 22px !important; } .sheet .rc-amt { margin-top: 5px; } .sheet .rc-rows { padding: 6px 16px 0; } .sheet .rc-foot { padding: 7px 0 10px; }
+.sheet .rc-after { margin-top: 8px; font-size: 15px; } .sheet .rc-after .sq { width: 34px; height: 34px; } .rc-swap { margin-top: 8px; }
+.rc-swap .save { grid-column: 1 / -1; } .rc-swap:not(.pdf) .save, .rc-swap.pdf .two .btn:not(.save) { display: none; } /* PDF: one save button */
+.sheet:has(.rc) { position: relative; } .rc-x { position: absolute; z-index: 2; top: 40px; inset-inline-end: 36px; width: 32px; height: 32px; border-radius: 99px; display: grid; place-items: center; background: var(--bg-brand-subtle); color: var(--text-brand); }
+.rc-x::after { content: ""; position: absolute; inset: -6px; } .rc-x svg.i { width: 16px; height: 16px; } /* close mark on the paper's corner, stays put when the paper scrolls */
+.scan-screen .back svg.i { color: #fff; } .device.device .scan-screen .bar .back { background: rgba(255,255,255,.14) !important; } /* always a dark page, in both themes */
+/* first-visit tour */
+.tour { position: absolute; inset: 0; z-index: 45; overflow: hidden; animation: fadeIn .25s; } .tour[hidden] { display: none; }
+.tour-hole { position: absolute; border-radius: 30px; box-shadow: 0 0 0 2px var(--gold), 0 0 0 2000px rgba(0,20,24,.72); transition: left .35s var(--ease-out), top .35s var(--ease-out), width .35s var(--ease-out), height .35s var(--ease-out), border-radius .35s var(--ease-out); }
+.tour-tip { position: absolute; inset-inline: 22px; background: var(--bg-surface); color: var(--text); border-radius: 24px; padding: 18px 20px 16px; }
+.tour-tip h2 { font-size: 19px; font-weight: 600; margin: 4px 0 6px; } .tour-tip p { font-size: 15px; line-height: 1.55; color: var(--text-2); } .tour-tip .tour-n { font-size: 13px; color: var(--text-brand); text-align: start; } .device[dir="rtl"] .tour-n { text-align: end; }
+.tour-act { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 16px; } .tour-act .btn { height: 46px; margin: 0; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .tour, .tour-hole { animation: none; transition: none; } }
+.tour-tip { outline: none; } .device[data-theme="dark"] .tour-tip { box-shadow: 0 0 0 1px var(--hair-d); }
+@media (max-height: 620px) { .tour-tip { inset-inline: 12px; padding: 10px 16px 12px; } .tour-tip h2 { font-size: 16px; margin: 0 0 2px; } .tour-tip p { font-size: 13px; line-height: 1.4; } .tour-act { margin-top: 8px; } .tour-act .btn { height: 44px; } }

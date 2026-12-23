@@ -80,10 +80,13 @@
     ['أنشئ رمزك السري', 'Créez votre code secret', 'Create your PIN'],
     ['4 أرقام تستخدمها لفتح التطبيق وتأكيد عملياتك.', '4 chiffres pour ouvrir l’application et confirmer vos opérations.', '4 digits to open the app and confirm your transactions.'],
     ['الرمزان غير متطابقين. حاول مرة أخرى.', 'Les codes ne correspondent pas. Réessayez.', 'The PINs do not match. Try again.'],
-    ['أد', 'AD', 'AD'], ['أمينة د.', 'Amina D.', 'Amina D.'], ['أحمد محمد علي', 'Ahmed Mohamed Ali', 'Ahmed Mohamed Ali'], ['أم', 'AM', 'AM'], ['أحمد م.', 'Ahmed M.', 'Ahmed M.'],
-    ['مرحباً بعودتك، أحمد', 'Bon retour, Ahmed', 'Welcome back, Ahmed'],
+    ['أد', 'AD', 'AD'], ['أمينة د.', 'Amina D.', 'Amina D.'], ['مازن صالح', 'Mazen Saleh', 'Mazen Saleh'], ['م', 'M', 'M'],
+    ['مرحباً بعودتك، مازن', 'Bon retour, Mazen', 'Welcome back, Mazen'],
     ['لست أنت؟', 'Ce n’est pas vous ?', 'Not you?'],
     ['أدخل رمزك السري', 'Saisissez votre code secret', 'Enter your PIN'],
+    ['ضع إصبعك على المستشعر', 'Posez votre doigt sur le capteur', 'Place your finger on the sensor'],
+    ['أقفلنا محفظتك لحمايتك.', 'Votre wallet est verrouillé pour votre sécurité.', 'We locked your wallet to keep it safe.'],
+    ['ستُقفل محفظتك بعد 20 ثانية. المس الشاشة للاستمرار.', 'Verrouillage dans 20 secondes. Touchez l’écran pour continuer.', 'Locking in 20 seconds. Touch the screen to continue.'],
     ['الرمز السري غير صحيح. حاول مرة أخرى.', 'Code secret incorrect. Réessayez.', 'Wrong PIN. Try again.'],
     ['نسيت رمزك السري؟', 'Code secret oublié ?', 'Forgot your PIN?'],
     ['إعادة تعيين الرمز السري', 'Réinitialiser le code secret', 'Reset your PIN'],
@@ -177,6 +180,16 @@
     ['إغلاق', 'Fermer', 'Close'], ['التغذية عن طريق الوكيل', 'Recharge par un agent', 'Top up through an agent'],
     ['يمكنك تغذية محفظتك عبر وكلائنا المعتمدين في مدينة جيبوتي وجميع محافظات البلاد.', 'Rechargez votre portefeuille chez nos agents agréés à Djibouti-ville et dans toutes les régions.', 'Top up through our approved agents in Djibouti City and every region.'],
     ['موافق', 'OK', 'OK'], ['خدمات أخرى', 'Autres services', 'Other services'], ['لا توجد خدمة بهذا الاسم.', 'Aucun service à ce nom.', 'No service with this name.'],
+    ['ملاحظات (اختياري)', 'Remarques (facultatif)', 'Notes (optional)'], ['ملاحظات', 'Remarques', 'Notes'],
+    ['حسابك ورصيدك', 'Votre compte et votre solde', 'Your account and balance'],
+    ['اضغط على العين لإظهار رصيدك أو إخفائه، واسحب البطاقة للأعلى للتبديل بين الفرنك والدولار.', 'Touchez l’œil pour afficher ou masquer votre solde, et glissez la carte vers le haut pour passer du franc au dollar.', 'Tap the eye to show or hide your balance, and swipe the card up to switch between francs and dollars.'],
+    ['أضف هنا ثلاث خدمات تستخدمها كثيراً، وافتحها بضغطة واحدة.', 'Ajoutez ici trois services que vous utilisez souvent et ouvrez-les d’un seul geste.', 'Add three services you use often here and open them with one tap.'],
+    ['ادفع للتجار بمسح رمز QR أو بكتابة رمز الكاشير.', 'Payez les commerçants en scannant le code QR ou en saisissant le code caisse.', 'Pay merchants by scanning the QR code or typing the cashier code.'],
+    ['التحويل والسحب النقدي وتغذية المحفظة، وكل خدمات سبأ في مكان واحد.', 'Transferts, retraits, recharge du portefeuille : tous les services Saba au même endroit.', 'Transfers, cash withdrawal, wallet top-up: every Saba service in one place.'],
+    ['الإشعارات والمساعدة', 'Notifications et aide', 'Notifications and help'],
+    ['تابع إشعارات حسابك من الجرس، وراسلنا من زر المحادثة عند الحاجة.', 'Suivez vos notifications avec la cloche et écrivez-nous depuis le bouton de discussion.', 'Follow your alerts from the bell, and message us from the chat button when you need help.'],
+    ['الغرض من التحويل', 'Motif du transfert', 'Purpose of transfer'], ['دعم الأسرة', 'Soutien familial', 'Family support'], ['إيجار', 'Loyer', 'Rent'], ['راتب', 'Salaire', 'Salary'],
+    ['رسوم دراسية', 'Frais de scolarité', 'School fees'], ['علاج', 'Frais médicaux', 'Medical expenses'], ['مشتريات وخدمات', 'Achats et services', 'Goods and services'], ['هدية', 'Cadeau', 'Gift'], ['سداد دين', 'Remboursement de dette', 'Debt repayment'],
     ['المبلغ', 'Montant', 'Amount'], ['أدخل المبلغ.', 'Saisissez le montant.', 'Enter the amount.'], ['من حساب', 'Depuis le compte', 'From account'],
     ['الحساب الرئيسي · DJF', 'Compte principal · DJF', 'Main account · DJF'], ['حساب الدولار · USD', 'Compte USD · USD', 'USD account · USD'],
     ['الرصيد: ••••••', 'Solde : ••••••', 'Balance: ••••••'], ['إلى حساب', 'Vers le compte', 'To account'],
@@ -214,7 +227,7 @@
     ['رمز القسيمة', 'Code du bon', 'Voucher code'], ['الوقت', 'Date', 'Time'], ['الصافي', 'Net', 'Net'], ['الرسوم', 'Frais', 'Fees'], ['حسب تعرفة البنك', 'Selon le tarif de la banque', 'Per the bank’s tariff'],
     ['رقم العملية', 'N° d’opération', 'Transaction no.'], ['الرصيد بعد العملية', 'Solde après opération', 'Balance after'], ['مشاركة', 'Partager', 'Share'],
     ['تم تنزيل الإيصال بصيغة PDF.', 'Reçu téléchargé en PDF.', 'Receipt downloaded as PDF.'], ['تكرار', 'Refaire', 'Repeat'],
-    ['إظهار الاسم عند المشاركة', 'Afficher le nom au partage', 'Show name when sharing'], ['تم فتح قائمة المشاركة.', 'Menu de partage ouvert.', 'Share menu opened.'],
+    ['حفظ PDF', 'Enregistrer en PDF', 'Save PDF'], ['إظهار اسم المرسل', 'Afficher l’expéditeur', 'Show sender name'], ['اسم المرسل', 'Expéditeur', 'Sender name'], ['تم فتح قائمة المشاركة.', 'Menu de partage ouvert.', 'Share menu opened.'],
     ['صورة', 'Image', 'Image'], ['تم النسخ.', 'Copié.', 'Copied.'], ['تم تعبئة بيانات العملية السابقة.', 'Opération précédente préremplie.', 'Previous transaction filled in.'],
     ['سبأ باي · سوبرماركت', 'Saba Pay · Supermarché', 'Saba Pay · Supermarket'], ['اليوم، 19:09', 'Aujourd’hui, 19:09', 'Today, 19:09'],
     ['من البنك إلى المحفظة', 'De la banque au portefeuille', 'Bank to wallet'], ['أمس، 02:20', 'Hier, 02:20', 'Yesterday, 02:20'], ['تحويل إلى أ. م.', 'Transfert à A. M.', 'Transfer to A. M.'],
@@ -228,7 +241,7 @@
     ['هل تريد تسجيل الخروج من محفظة سبأ؟', 'Se déconnecter de Saba Wallet ?', 'Sign out of Saba Wallet?'],
     ['محفظة سبأ، الخيار الآمن', 'Saba Wallet, le choix sûr', 'Saba Wallet, the safe choice'], ['كل معاملاتك اليومية في تطبيق واحد آمن.', 'Toutes vos opérations du quotidien dans une seule application sûre.', 'All your everyday payments in one secure app.'],
     ['يُضاف النص الرسمي من الإدارة القانونية للبنك.', 'Le texte officiel sera fourni par le service juridique de la banque.', 'The official text comes from the bank’s legal team.'],
-    ['سارة م.', 'Sara M.', 'Sara M.'], ['عمر ك.', 'Omar K.', 'Omar K.'], ['ليلى ع.', 'Leila A.', 'Leila A.'], ['يوسف ح.', 'Youssouf H.', 'Youssouf H.'],
+    ['حمزة د.', 'Hamza D.', 'Hamza D.'], ['أمينة ر.', 'Amina R.', 'Amina R.'], ['سارة م.', 'Sara M.', 'Sara M.'], ['عمر ك.', 'Omar K.', 'Omar K.'], ['ليلى ع.', 'Leila A.', 'Leila A.'], ['يوسف ح.', 'Youssouf H.', 'Youssouf H.'],
     ['محمد ع.', 'Mohamed A.', 'Mohamed A.'], ['فاطمة ح.', 'Fatouma H.', 'Fatouma H.'], ['علي س.', 'Ali S.', 'Ali S.'], ['هدى م.', 'Houda M.', 'Houda M.'],
     ['بحث بالاسم أو الرقم', 'Rechercher par nom ou numéro', 'Search by name or number'], ['بحث', 'Rechercher', 'Search'], ['لا توجد نتائج.', 'Aucun résultat.', 'No results.'],
     ['تم التعرّف على الرمز.', 'Code reconnu.', 'Code recognised.'], ['تم استلام تحويل', 'Transfert reçu', 'Transfer received'],
@@ -290,7 +303,21 @@
     ['لديك محفظة؟', 'Déjà un portefeuille ?', 'Already have a wallet?'],
     ['رمز التأكيد', 'Code de confirmation', 'Confirmation code'],
     ['أدخل الرمز المرسل إلى', 'Saisissez le code envoyé au', 'Enter the code sent to'],
-    ['أهلاً أحمد', 'Bonjour Ahmed', 'Hi Ahmed'],
+    ['أهلاً مازن', 'Bonjour Mazen', 'Hi Mazen'],
+    // login page (user 23-12)
+    ['مرحباً بك', 'Bienvenue', 'Welcome'], ['سجّل الدخول إلى محفظتك', 'Connectez-vous à votre portefeuille', 'Sign in to your wallet'],
+    ['الرمز السري', 'Code secret', 'PIN'], ['إظهار الرمز', 'Afficher le code', 'Show PIN'], ['إخفاء الرمز', 'Masquer le code', 'Hide PIN'],
+    ['تذكّر رقمي', 'Garder mon numéro', 'Remember my number'], ['نسيت الرمز؟', 'Code oublié ?', 'Forgot PIN?'], ['ليس لديك حساب؟', 'Pas encore de compte ?', 'Don’t have an account?'],
+    ['افتح حساباً', 'Ouvrir un compte', 'Open an account'], ['افتح حسابك', 'Ouvrez votre compte', 'Open your account'], ['لديك حساب؟', 'Vous avez un compte ?', 'Have an account?'],
+    ['الفروع والصرافات', 'Agences et DAB', 'Branches & ATMs'], ['اتصل بالدعم', 'Nous appeler', 'Call support'],
+    ['بالمتابعة، أنت توافق على', 'En continuant, vous acceptez les', 'By continuing, you agree to the'], ['الشروط', 'Conditions', 'Terms'], ['الخصوصية', 'la Confidentialité', 'Privacy Policy'],
+    ['اختر جنسيتك.', 'Choisissez votre nationalité.', 'Choose your nationality.'], ['اختر نوع الهوية.', 'Choisissez le type de pièce.', 'Choose your ID type.'],
+    ['أدخل رقم هاتفك.', 'Saisissez votre numéro.', 'Enter your phone number.'], ['أدخل 8 أرقام تبدأ بـ 77.', 'Saisissez 8 chiffres commençant par 77.', 'Enter 8 digits starting with 77.'],
+    ['أدخل رمزك السري المكوّن من 4 أرقام.', 'Saisissez votre code secret à 4 chiffres.', 'Enter your 4-digit PIN.'],
+    ['سجّل الدخول برقمك ورمزك السري أولاً، ثم فعّل الدخول السريع.', 'Connectez-vous d’abord avec votre numéro et votre code secret, puis activez la connexion rapide.', 'Sign in with your number and PIN first, then turn on quick sign-in.'],
+    ['فعّل الدخول السريع', 'Activez la connexion rapide', 'Turn on quick sign-in'], ['اختر كيف تدخل إلى محفظتك في المرات القادمة.', 'Choisissez comment vous connecter la prochaine fois.', 'Choose how you sign in next time.'],
+    ['الدخول بالرمز السري فقط', 'Connexion par code secret seul', 'Sign in with PIN only'], ['تفعيل', 'Activer', 'Turn on'],
+    ['يمكنك تغيير ذلك لاحقاً من حسابي.', 'Modifiable plus tard dans Mon compte.', 'You can change this later in My account.'], ['تم تفعيل الدخول السريع.', 'Connexion rapide activée.', 'Quick sign-in turned on.'],
     ['نسيت رمزك السري؟', 'Code secret oublié ?', 'Forgot your PIN?'],
     ['أكّد هويتك، وسنرسل رمز التأكيد إلى', 'Confirmez votre identité, nous envoyons le code au', 'Confirm who you are and we’ll send the code to'],
     ['من أنت؟', 'Qui êtes-vous ?', 'About you'],
@@ -319,12 +346,12 @@
   const ATTR = ['aria-label', 'placeholder', 'alt', 'title'];
   function run(root) {
     if (root.nodeType === 3) { if (!orig.has(root)) orig.set(root, root.nodeValue); root.nodeValue = tr(orig.get(root)); return; }
-    if (root.nodeType !== 1 || root.closest('script,style,.ad-slide')) return;
+    if (root.nodeType !== 1 || root.closest('script,style,.ad-slide,[data-raw]')) return;
     for (const a of ATTR) if (root.hasAttribute(a)) { const k = 'data-ar-' + a; if (!root.hasAttribute(k)) root.setAttribute(k, root.getAttribute(a)); root.setAttribute(a, tr(root.getAttribute(k))); }
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       if (n.nodeType === 1) { if (n.matches('script,style')) continue; for (const a of ATTR) if (n.hasAttribute(a)) { const k = 'data-ar-' + a; if (!n.hasAttribute(k)) n.setAttribute(k, n.getAttribute(a)); n.setAttribute(a, tr(n.getAttribute(k))); } }
-      else if (!n.parentElement.closest('.ad-slide')) { if (!orig.has(n)) orig.set(n, n.nodeValue); const v = tr(orig.get(n)); if (n.nodeValue !== v) n.nodeValue = v; }
+      else if (!n.parentElement.closest('.ad-slide,[data-raw]')) { if (!orig.has(n)) orig.set(n, n.nodeValue); const v = tr(orig.get(n)); if (n.nodeValue !== v) n.nodeValue = v; }
     }
   }
   const dev = document.getElementById('device');
@@ -343,6 +370,6 @@
     busy = true; run(dev); busy = false;
     const em = document.querySelector('#langRow em'); if (em) em.textContent = { ar: 'العربية', fr: 'Français', en: 'English' }[l];
   }
-  window.setLang = setLang; window.getLang = () => lang;
-  if (lang !== 'ar') setLang(lang);
+  window.setLang = l => { setLang(l); window.__ads?.show(window.__ads.current()); /* banners wait on the new side */ }; window.getLang = () => lang;
+  if (lang !== 'ar') window.setLang(lang);
 })();
