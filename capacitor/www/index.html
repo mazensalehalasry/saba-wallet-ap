@@ -79,7 +79,7 @@
         <div class="a-phone lg-pin" id="loginPinBox">
           <svg class="i"><use href="assets/icons.svg#lock"/></svg>
           <span class="lg-in"><input id="loginPin" dir="ltr" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" placeholder=" " aria-describedby="loginPinErr"><label for="loginPin">الرمز السري</label></span>
-          <button class="lg-eye" type="button" id="loginEye" aria-label="إظهار الرمز" aria-pressed="false"><svg class="i"><use href="assets/icons.svg#eye"/></svg></button>
+          <button class="lg-eye" type="button" id="loginEye" aria-label="إظهار الرمز" aria-pressed="false"><svg class="i"><use href="assets/icons.svg#eye-off"/></svg></button>
         </div>
         <p class="helper danger" id="loginPinErr" role="alert" hidden></p>
         <div class="lg-links"><label class="check"><input type="checkbox" id="loginRem" checked><span class="box"><svg class="i"><use href="assets/icons.svg#check"/></svg></span><span>تذكّر رقمي</span></label><button class="link" type="button" id="loginForgot">نسيت الرمز؟</button></div>
@@ -287,6 +287,7 @@
     <div class="pin-dots" id="confirmDots" dir="ltr"><span></span><span></span><span></span><span></span></div>
     <p class="msg error center" id="confirmErr" role="alert" hidden><svg class="i"><use href="assets/icons.svg#error"/></svg><span>الرمز السري غير صحيح. حاول مرة أخرى.</span></p>
     <div class="spacer"></div>
+    <button class="link center forgot tries-forgot" type="button" hidden>نسيت الرمز؟</button>
     <button class="link center forgot" type="button" id="confirmUseBio">استخدم البصمة</button>
     <div class="keypad" data-target="confirm"></div>
   </section>
@@ -411,7 +412,7 @@
       <button class="btn secondary" type="button" id="lockUsePin"><svg class="i"><use href="assets/icons.svg#lock"/></svg>استخدم الرمز السري</button></div>
     <div class="lock-pin"><div class="pin-dots" id="lockDots" dir="ltr"><span></span><span></span><span></span><span></span></div>
       <p class="msg error" id="lockErr" role="alert" hidden><svg class="i"><use href="assets/icons.svg#error"/></svg><span>الرمز السري غير صحيح. حاول مرة أخرى.</span></p>
-      <div class="keypad" data-target="lock"></div></div>
+      <div class="keypad" data-target="lock"></div><button class="link tries-forgot" type="button" hidden>نسيت الرمز؟</button></div>
     <button class="btn ghost" type="button" id="lockOut">تسجيل الخروج</button>
   </div></div>
 </main>

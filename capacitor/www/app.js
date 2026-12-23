@@ -21,14 +21,14 @@ function go(name) {
 const onEnter = {
   splash() { flow.in = false; $$('.splash-mark, .splash-bank', screens.splash).forEach(e => e.replaceWith(e.cloneNode(true))); /* replay the intro each time */ clearTimeout(splashTimer); splashTimer = setTimeout(() => current === screens.splash && (localStorage.getItem('sw-seen') ? signinReturning() : go('onboarding')), 3700); },
   onboarding() { setSlide(0); },
-  signin() { flow.in = false; localStorage.setItem('sw-seen', '1'); /* onboarding only on the first open */ flow.guest = false; loginPin.value = ''; if (loginPin.type === 'text') $('#loginEye').click(); pinErr(''); if (!phone.value && flow.mode === 'login') { phone.value = localStorage.getItem('sw-phone') || ''; phone.dispatchEvent(new Event('input')); } if (flow.mode === 'signup') setTimeout(() => phone.focus(), 350); },
+  signin() { flow.in = false; localStorage.setItem('sw-seen', '1'); /* onboarding only on the first open */ flow.guest = false; loginPin.value = ''; if (loginPin.type === 'text') $('#loginEye').click(); pinErr(''); if (!phone.value && flow.mode === 'login') { phone.value = localStorage.getItem('sw-phone') || ''; phone.dispatchEvent(new Event('input')); } if (flow.mode === 'signup') setTimeout(() => phone.focus(), 350); tries.paint(); },
   otp() { otp.reset(); },
   pin() { pin.reset(); },
   unlock() { flow.in = false; unlock.reset(); $('.kp-bio', screens.unlock).style.visibility = quick.on('bio') ? '' : 'hidden'; },
   register() { reg.show(1); },
   forgot() { $$('#forgotForm .f').forEach(f => f.classList.remove('err')); },
   bio() { $('#bioArt').classList.remove('done'); },
-  home() { flow.guest = false; flow.in = true; $('.tabbar').classList.remove('tb-hide'); localStorage.setItem('sw-user', DEMO_WALLET); /* remember this wallet on the device (sample number) */ stack.layout(false); if (flow.notice) { flow.notice = false; setTimeout(securityNotice, 450); } }
+  home() { flow.guest = false; if (!flow.in) stack.cover(true); /* every login starts with the balance hidden */ flow.in = true; $('.tabbar').classList.remove('tb-hide'); localStorage.setItem('sw-user', DEMO_WALLET); /* remember this wallet on the device (sample number) */ stack.layout(false); if (flow.notice) { flow.notice = false; setTimeout(securityNotice, 450); } }
 };
 
 // review controls
@@ -75,7 +75,37 @@ $('#obNext').addEventListener('click', () => slide < 2 ? setSlide(slide + 1) : g
 })();
 
 // flow state: which journey the shared screens (phone, OTP, PIN) belong to
-const DEMO_WALLET = '77123412', DEMO_PIN = '1234'; // sample data only
+const DEMO_WALLET = '77123412'; let DEMO_PIN = localStorage.getItem('sw-pin') || '1234'; // sample data only: a real PIN is never kept on the phone
+// One count of wrong PINs for sign-in, lock and payments (user 23-12): the 4th waits 30 s, the 5th a minute, the 6th locks. Only the right PIN or a new one clears it.
+// shortcut: the count lives on this phone, deleting the app clears it. The real one belongs on the bank's server, which also refuses the PIN there
+const tries = {
+  MAX: 6, WAIT: { 4: 30, 5: 60 }, timer: null,
+  get n() { return +localStorage.getItem('sw-tries') || 0; },
+  get wait() { return Math.min(60, Math.max(0, Math.ceil(((+localStorage.getItem('sw-tries-until') || 0) - Date.now()) / 1000))); }, // never over a minute, even if the phone's clock is moved
+  get stop() { if (this.n >= this.MAX) this.locked(); return this.n >= this.MAX || this.wait > 0; },
+  clear() { localStorage.removeItem('sw-tries'); localStorage.removeItem('sw-tries-until'); this.paint(); },
+  check(v) {
+    if (v === DEMO_PIN) { this.clear(); return true; }
+    const n = this.n + 1; localStorage.setItem('sw-tries', n); localStorage.setItem('sw-tries-until', Date.now() + (this.WAIT[n] || 0) * 1000);
+    n >= this.MAX ? this.locked() : this.paint(); return false;
+  },
+  paint(tick) { // the same message on every PIN page, and a countdown while waiting
+    clearTimeout(this.timer); const n = this.n, w = this.wait, last = n === this.MAX - 1, t = `${Math.floor(w / 60)}:${String(w % 60).padStart(2, '0')}`;
+    if (tick && w) $$('.tries-t').forEach(e => { e.textContent = t; });
+    else {
+      const m = w ? `<span>${last ? 'بقيت محاولة واحدة.' : 'الرمز السري غير صحيح.'}</span> <span>حاول مجدداً بعد</span> <bdi class="tries-t" role="timer" dir="ltr">${t}</bdi>` : last ? 'بقيت محاولة واحدة.' : 'الرمز السري غير صحيح. حاول مرة أخرى.';
+      ['unlock', 'confirm', 'lock'].forEach(k => { $(`#${k}Err span`).innerHTML = m; $(`#${k}Err`).hidden = !(w || last); });
+      if (flow.mode === 'login') pinErr(w || last ? m : '');
+    }
+    $$('.tries-forgot').forEach(b => { b.hidden = n < 3; });
+    if (w) this.timer = setTimeout(() => this.paint(true), 1000);
+  },
+  locked() {
+    if (lock.on) lock.open(); flow.after = null; if (flow.in) signinReturning();
+    sheet(`<div class="sheet-ic">${icon('lock')}</div><h2 id="sheetTitle">أوقفنا الدخول لحماية محفظتك</h2><p>أدخلت رمزاً سرياً غير صحيح 6 مرات. أعد تعيين رمزك، أو اتصل بالدعم.</p>
+      <button class="btn primary" type="button" data-sheet="forgot">إعادة تعيين الرمز</button><a class="btn secondary" href="tel:6666">${icon('phone')}اتصل بالدعم</a>`);
+  }
+};
 const flow = { mode: 'login', notice: false, guest: false, in: false };     // mode: login | signup | reset
 const icon = n => `<svg class="i"><use href="assets/icons.svg#${n}"/></svg>`;
 
@@ -118,7 +148,7 @@ $('#switchMode').addEventListener('click', () => { setMode(flow.mode === 'signup
 $('#signinBack').addEventListener('click', () => setMode('login')); // only shown while opening an account
 
 const phone = $('#phone'), loginPin = $('#loginPin');
-function pinErr(t) { $('#loginPinErr').textContent = t; $('#loginPinErr').hidden = !t; $('#loginPinBox').classList.toggle('invalid', !!t); }
+function pinErr(t) { $('#loginPinErr').innerHTML = t; $('#loginPinErr').hidden = !t; $('#loginPinBox').classList.toggle('invalid', !!t); }
 function phoneErr(t) { $('#phoneHelp').textContent = t || '8 أرقام تبدأ بـ 77.'; $('#phoneHelp').classList.toggle('danger', !!t); $('#phoneBox').classList.toggle('invalid', !!t); }
 const digits = () => phone.value.replace(/\D/g, '');
 phone.addEventListener('input', () => {
@@ -127,8 +157,8 @@ phone.addEventListener('input', () => {
   const ok = /^77\d{6}$/.test(d), bad = d.length === 8 && !ok;
   phoneErr(bad ? 'أرقام محفظة سبأ تبدأ بـ 77.' : '');
 });
-loginPin.addEventListener('input', () => { loginPin.value = loginPin.value.replace(/\D/g, ''); pinErr(''); });
-$('#loginEye').addEventListener('click', e => { const show = loginPin.type === 'password', b = e.currentTarget; loginPin.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'إخفاء الرمز' : 'إظهار الرمز'); $('use', b).setAttribute('href', `assets/icons.svg#${show ? 'eye-off' : 'eye'}`); });
+loginPin.addEventListener('input', () => { loginPin.value = tries.wait ? '' : loginPin.value.replace(/\D/g, ''); pinErr(''); if (tries.wait) tries.paint(); });
+$('#loginEye').addEventListener('click', e => { const show = loginPin.type === 'password', b = e.currentTarget; loginPin.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'إخفاء الرمز' : 'إظهار الرمز'); $('use', b).setAttribute('href', `assets/icons.svg#${show ? 'eye' : 'eye-off'}`); });
 $('#loginForgot').addEventListener('click', () => go('forgot'));
 $('#forgotBack').addEventListener('click', signinReturning);
 $('#loginPlaces').addEventListener('click', () => { flow.guest = true; go('places'); });
@@ -157,7 +187,8 @@ $('#loginForm').addEventListener('submit', e => { e.preventDefault();
     <button class="btn primary" type="button" data-sheet="login">تسجيل الدخول</button>
     <button class="btn ghost" type="button" data-sheet="close">تغيير الرقم</button>`);
   if (login) {
-    if (loginPin.value !== DEMO_PIN) { loginPin.value = ''; pinErr('الرمز السري غير صحيح. حاول مرة أخرى.'); return loginPin.focus(); }
+    if (tries.stop) return; // waiting or locked
+    if (!tries.check(loginPin.value)) { loginPin.value = ''; if (tries.n < 4) pinErr('الرمز السري غير صحيح. حاول مرة أخرى.'); return tries.n < tries.MAX && loginPin.focus(); }
     if ($('#loginRem').checked) localStorage.setItem('sw-phone', phone.value); else localStorage.removeItem('sw-phone');
     return askQuick(localStorage.getItem('sw-user') === d ? enterWallet : () => go('otp')); // known device: no code
   }
@@ -209,6 +240,7 @@ $('#sheetWrap').addEventListener('click', e => {
   if (e.target.id === 'sheetWrap') return closeSheet();
   const a = e.target.closest('[data-sheet]')?.dataset.sheet; if (!a) return;
   closeSheet();
+  if (a === 'forgot') go('forgot');
   if (a === 'signup') { setMode('signup'); go('otp'); }
   if (a === 'login') { const n = phone.value; setMode('login'); phone.value = n; loginPin.focus(); }
   if (a === 'quick') flow.quick = { bio: $('#qBio').checked, pin: $('#qPin').checked };
@@ -259,7 +291,7 @@ const pin = {
     if (this.v.length < 4) return;
     setTimeout(() => {
       if (!this.first) { this.first = this.v; this.v = ''; this.title(); this.draw(); }
-      else if (this.first === this.v) { if (flow.mode === 'reset') { signinReturning(); toast('تم تغيير رمزك السري. أدخل الرمز الجديد.'); } else if (flow.mode === 'change') { setMode('login'); go('profile'); toast('تم تغيير رمزك السري.'); } else askQuick(enterWallet); }
+      else if (this.first === this.v) { DEMO_PIN = this.v; localStorage.setItem('sw-pin', this.v); tries.clear(); if (flow.mode === 'reset') { signinReturning(); toast('تم تغيير رمزك السري. أدخل الرمز الجديد.'); } else if (flow.mode === 'change') { setMode('login'); go('profile'); toast('تم تغيير رمزك السري.'); } else askQuick(enterWallet); }
       else { $('#pinDots').classList.add('shake'); $('#pinErr').hidden = false;
         setTimeout(() => { $('#pinDots').classList.remove('shake'); this.first = null; this.v = ''; this.title(); this.draw(); }, 450); }
     }, 180); },
@@ -271,14 +303,15 @@ $('#bioYes').addEventListener('click', () => { flow.notice = true; $('#bioArt').
 // unlock (returning user): PIN or Face ID
 const unlock = {
   v: '',
-  reset() { this.v = ''; this.draw(); $('#unlockErr').hidden = true; },
+  reset() { this.v = ''; this.draw(); $('#unlockErr').hidden = true; tries.paint(); },
   key(k) {
     if (k === 'bio') return faceId();
+    if (tries.stop) return;
     if (this.v.length === 4 && k !== 'del') return; $('#unlockErr').hidden = true;
     this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
     if (this.v.length < 4) return;
     setTimeout(() => {
-      if (this.v === DEMO_PIN) { flow.notice = true; go('home'); return; }
+      if (tries.check(this.v)) { flow.notice = true; go('home'); return; }
       $('#unlockDots').classList.add('shake'); $('#unlockErr').hidden = false;
       setTimeout(() => { $('#unlockDots').classList.remove('shake'); this.v = ''; this.draw(); }, 450);
     }, 180);
@@ -286,6 +319,7 @@ const unlock = {
   draw() { $$('#unlockDots span').forEach((s, i) => s.classList.toggle('filled', i < this.v.length)); }
 };
 function faceId() {
+  if (tries.n >= tries.MAX) return tries.locked(); // biometrics do not open a locked wallet
   sheet(`<div class="bio-art" id="sheetBio" aria-hidden="true">${$('#bioArt').innerHTML}</div><h2 id="sheetTitle">${BIO.name}</h2><p>${BIO.signin}</p>`);
   setTimeout(() => { $('#sheetBio')?.classList.add('done'); }, 1100);
   setTimeout(() => { if ($('#sheetBio')) { closeSheet(); flow.notice = true; go('home'); } }, 1600);
@@ -348,6 +382,7 @@ $$('.seg').forEach(g => g.addEventListener('click', e => {
 }));
 
 // money: decimals smaller, like a bank statement ('185.40' → 185<small>.40</small>)
+const DOTS = '<i class="dots" role="img" aria-label="مخفي"></i>'; // a hidden amount
 const amtHTML = s => String(s).replace(/(\.\d+)$/, '<small>$1</small>');
 // card stack — spec: Handoff/motion-card-stack.md
 const stack = (() => {
@@ -396,11 +431,13 @@ const stack = (() => {
   el.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'Enter') { e.preventDefault(); next(); } });
   // hide / show balance
   el.addEventListener('click', e => { const b = e.target.closest('.eye'); if (!b) return; e.stopPropagation();
-    const off = !b.classList.contains('off');
+    cover(!b.classList.contains('off')); });
+  function cover(off) {
     $$('.eye', el).forEach(x => { x.classList.toggle('off', off); x.setAttribute('aria-label', off ? 'إظهار الرصيد' : 'إخفاء الرصيد'); });
-    $$('.card-bal b', el).forEach(x => x.innerHTML = off ? '••••••' : amtHTML(x.dataset.amt)); });
-  $$('.card-bal b', el).forEach(x => x.innerHTML = amtHTML(x.dataset.amt));
-  return { layout, next, order: () => cards.map(c => c.dataset.cur) };
+    $$('.card-bal b', el).forEach(x => x.innerHTML = off ? DOTS : amtHTML(x.dataset.amt));
+  }
+  cover(true); // the balance starts hidden (user 23-12)
+  return { layout, next, cover, order: () => cards.map(c => c.dataset.cur) };
 })();
 window.__stack = stack; // for testing
 
@@ -577,7 +614,7 @@ $('#allSvc').addEventListener('click', e => {
 /* one form for every service: fields per type */
 const F = {
   amount: () => `<div class="f" data-f="amount"><label for="fAmt">المبلغ</label><div class="f-box">${icon('cash')}<input id="fAmt" inputmode="decimal" placeholder=" " dir="ltr"><span class="unit" id="fUnit">DJF</span></div><p class="helper amt-words" id="fWords" aria-live="polite"></p><p class="f-err">${icon('error')}<span>أدخل مبلغاً صحيحاً.</span></p></div>`,
-  from: (l = 'من حساب', ic = 'wallet', tag = '') => `<div class="f" data-f="from"><label for="fFrom">${l}</label><div class="f-box">${icon(ic)}<div class="acc"><select id="fFrom"><option value="DJF">الحساب الرئيسي · DJF</option><option value="USD">حساب الدولار · USD</option></select><div class="acc-sub">${tag}<p class="bal" id="fBalTxt" aria-live="polite">الرصيد: ••••••</p></div></div>${icon('chevron-down')}<button class="sq" type="button" id="fBal" aria-label="إظهار الرصيد" aria-pressed="false">${icon('eye')}</button></div></div>`,
+  from: (l = 'من حساب', ic = 'wallet', tag = '') => `<div class="f" data-f="from"><label for="fFrom">${l}</label><div class="f-box">${icon(ic)}<div class="acc"><select id="fFrom"><option value="DJF">الحساب الرئيسي · DJF</option><option value="USD">حساب الدولار · USD</option></select><div class="acc-sub">${tag}<p class="bal" id="fBalTxt" aria-live="polite">الرصيد: ${DOTS}</p></div></div>${icon('chevron-down')}<button class="sq" type="button" id="fBal" aria-label="إظهار الرصيد" aria-pressed="false">${icon('eye-off')}</button></div></div>`,
   to: () => `<div class="f" data-f="to"><label for="fTo">إلى حساب</label><div class="f-box">${icon('wallet-in')}<div class="acc"><select id="fTo"><option>حساب الدولار · USD</option><option>الحساب الرئيسي · DJF</option></select><div class="acc-sub" aria-hidden="true"><span>إلى حساب</span></div></div>${icon('chevron-down')}</div></div>`,
   text: (k, l, ic, err = 'هذا الحقل مطلوب.', extra = '', mode = '') => `<div class="f" data-f="${k}" data-req><label for="f_${k}">${l}</label><div class="f-box">${icon(ic)}<input id="f_${k}" ${mode} placeholder=" " autocomplete="off">${extra}</div><p class="f-err">${icon('error')}<span>${err}</span></p></div>`,
   select: (k, l, ic, opts) => `<div class="f" data-f="${k}" data-req><label for="f_${k}">${l}</label><div class="f-box">${icon(ic)}<select id="f_${k}" required><option value="" disabled hidden selected></option>${opts.map(o => `<option value="${o}">${o}</option>`).join('')}</select>${icon('chevron-down')}</div><p class="f-err">${icon('error')}<span>اختر من القائمة.</span></p></div>`,
@@ -622,7 +659,7 @@ $('#svcFields').addEventListener('change', e => { e.target.closest('.f')?.classL
 $('#svcFields').addEventListener('click', e => {
   const b = e.target.closest('#fBal'); if (!b) return;
   const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on);
-  b.querySelector('use').setAttribute('href', `assets/icons.svg#${on ? 'eye-off' : 'eye'}`);
+  b.querySelector('use').setAttribute('href', `assets/icons.svg#${on ? 'eye' : 'eye-off'}`);
   showBal();
 });
 $('#formNext').addEventListener('click', () => {
@@ -717,14 +754,14 @@ applyBio();
 /* confirm with PIN, then the receipt */
 const confirmPad = {
   v: '',
-  reset() { this.v = ''; this.draw(); $('#confirmErr').hidden = true; },
+  reset() { this.v = ''; this.draw(); $('#confirmErr').hidden = true; tries.paint(); },
   key(k) {
-    if (k === 'bio') return;
+    if (k === 'bio' || tries.stop) return;
     if (this.v.length === 4 && k !== 'del') return; $('#confirmErr').hidden = true;
     this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
     if (this.v.length < 4) return;
     setTimeout(() => {
-      if (this.v === DEMO_PIN) { go('home'); setTimeout(receipt, 300); return; }
+      if (tries.check(this.v)) { go('home'); setTimeout(receipt, 300); return; }
       $('#confirmDots').classList.add('shake'); $('#confirmErr').hidden = false;
       setTimeout(() => { $('#confirmDots').classList.remove('shake'); this.v = ''; this.draw(); }, 450);
     }, 180);
@@ -781,7 +818,7 @@ function receipt() {
   form.last = { trail: form.trail, fields: s.fields };
   const tone = s.form === 'dmoney-in' ? 'pos' : s.form === 'between' ? '' : 'neg'; // money in / out of this wallet
   sheet(`${rcX}${ticket({ title: spec.title, amount: s.amount && !spec.noAmount ? ({ pos: '+', neg: '−' }[tone] ?? '') + fmt(s.amt) : '', cur: s.cur, rows, tone })}
-    ${after ? `<div class="rc-after"><span>الرصيد بعد العملية:</span><b data-v='${after}'>••••</b><button class="sq sm" type="button" id="rcBal" aria-pressed="false" aria-label="إظهار الرصيد">${icon('eye')}</button></div>` : ''}
+    ${after ? `<div class="rc-after"><span>الرصيد بعد العملية:</span><b data-v='${after}'>${DOTS}</b><button class="sq sm" type="button" id="rcBal" aria-pressed="false" aria-label="إظهار الرصيد">${icon('eye-off')}</button></div>` : ''}
     <div class="rc-swap"><div class="rc-actions">
       <button class="rc-act" type="button" id="rcShare">${icon('share')}<span>مشاركة</span></button>
       <button class="rc-act" type="button" ${spec.rows.includes('sender') ? 'id="rcPdf"' : 'data-done="تم تنزيل الإيصال بصيغة PDF."'}>${icon('pdf')}<span>PDF</span></button>
@@ -810,7 +847,7 @@ $('#sheetWrap').addEventListener('click', e => {
   if (e.target.closest('#rcShare')) return $('.rc-swap').classList.add('sharing'); if (e.target.closest('#rcPdf')) return $('.rc-swap').classList.add('sharing', 'pdf'); // the options take the buttons' place, so the receipt never grows
   if (e.target.closest('#rcBack')) return $('.rc-swap.sharing') ? $('.rc-swap').classList.remove('sharing', 'pdf') : closeSheet();
   const b = e.target.closest('#rcBal');
-  if (b) { const on = b.getAttribute('aria-pressed') !== 'true', v = $('.rc-after b'); b.setAttribute('aria-pressed', on); v.innerHTML = on ? v.dataset.v : '••••'; $('use', b).setAttribute('href', `assets/icons.svg#${on ? 'eye-off' : 'eye'}`); return; }
+  if (b) { const on = b.getAttribute('aria-pressed') !== 'true', v = $('.rc-after b'); b.setAttribute('aria-pressed', on); v.innerHTML = on ? v.dataset.v : DOTS; $('use', b).setAttribute('href', `assets/icons.svg#${on ? 'eye' : 'eye-off'}`); return; }
   if (e.target.closest('#rcRepeat')) { const l = form.last; closeSheet(); openForm(l.trail); for (const [id, v] of l.fields) if ($('#' + id)) $('#' + id).value = v; $('#fFrom')?.dispatchEvent(new Event('change', { bubbles: true })); toast('تم تعبئة بيانات العملية السابقة.'); }
 });
 onEnter.confirm = () => { confirmPad.reset(); $('#confirmUseBio').hidden = !$('#bioConfirm').checked; };
@@ -1335,14 +1372,14 @@ const lock = {
   get on() { return !$('#lockWrap').hidden; },
   show(here, bio = localStorage.getItem('sw-q-bio') !== '0') { // here: the customer is in front of the phone. bio: always first, unless the customer turned it off (user 23-12)
     if (this.on || !flow.in) return;
-    this.calm(); $('#toast').classList.remove('show'); document.activeElement?.blur();
+    stack.cover(true); this.calm(); $('#toast').classList.remove('show'); document.activeElement?.blur();
     $('#lockBio').innerHTML = BIO.art; $('#lockBio').setAttribute('aria-label', BIO.login);
     $('#lockWrap .kp-bio').style.visibility = bio ? '' : 'hidden';
     $('#lockWrap').hidden = false; device.classList.add('locked');
     [...device.children].forEach(e => { e.inert = e.id !== 'lockWrap'; });
     this.mode(bio ? 'bio' : 'pin'); if (here) this.scan();
   },
-  mode(m) { clearTimeout(this.timer); this.timer = null; $('#lockWrap').dataset.mode = m; this.v = ''; this.draw(); $('#lockErr').hidden = true;
+  mode(m) { clearTimeout(this.timer); this.timer = null; $('#lockWrap').dataset.mode = m; this.v = ''; this.draw(); $('#lockErr').hidden = true; tries.paint();
     $('#lockBio').classList.remove('done'); $('#lockHint').textContent = BIO.scanning; },
   scan(touch) { // iPhone: Face ID needs only the person in front of it; Android: the tap on the icon stands in for the finger
     if (!this.on || $('#lockWrap').dataset.mode !== 'bio' || this.timer || (BIO !== BIO_SET.ios && !touch)) return;
@@ -1352,11 +1389,12 @@ const lock = {
   calm() { this.last = Date.now(); if (this.warned) { this.warned = false; $('#toast').classList.remove('show'); } },
   key(k) {
     if (k === 'bio') { this.mode('bio'); return this.scan(true); }
+    if (tries.stop) return;
     if (this.v.length === 4 && k !== 'del') return; $('#lockErr').hidden = true;
     this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
     if (this.v.length < 4) return;
     setTimeout(() => {
-      if (this.v === DEMO_PIN) return this.open();
+      if (tries.check(this.v)) return this.open();
       $('#lockDots').classList.add('shake'); $('#lockErr').hidden = false;
       setTimeout(() => { $('#lockDots').classList.remove('shake'); this.v = ''; this.draw(); }, 450);
     }, 180);
@@ -1382,6 +1420,7 @@ document.addEventListener('visibilitychange', () => {
   if (flow.in && !lock.on && Date.now() - lock.left >= LOCK.away) lock.show(true); else if (lock.on) lock.scan(); else lock.calm();
 });
 $('#lockBio').addEventListener('click', () => lock.scan(true));
+$$('.tries-forgot').forEach(b => b.addEventListener('click', () => { if (lock.on) lock.open(); flow.in = false; go('forgot'); }));
 $('#lockUsePin').addEventListener('click', () => lock.mode('pin'));
 $('#lockOut').addEventListener('click', () => { lock.open(); flow.after = null; closeSheet(); signinReturning(); });
 $('#testLock').addEventListener('click', () => { // review bar: the time-out in 4 seconds instead of 2 min 20 s; signs the sample customer in first if needed
@@ -1410,7 +1449,7 @@ document.addEventListener('input', e => {
 // balance under the account field, for the account now chosen
 function showBal() {
   const on = $('#fBal').getAttribute('aria-pressed') === 'true';
-  $('#fBalTxt').innerHTML = 'الرصيد: <bdi dir="ltr">' + (on ? ($('#fFrom').value === 'USD' ? '185.40 USD' : '24,750 DJF') : '••••••') + '</bdi>';
+  $('#fBalTxt').innerHTML = 'الرصيد: <bdi dir="ltr">' + (on ? ($('#fFrom').value === 'USD' ? '185.40 USD' : '24,750 DJF') : DOTS) + '</bdi>';
 }
 // Android back button: needs @capacitor/app in the native project; does nothing in the browser
 function androidBack() {

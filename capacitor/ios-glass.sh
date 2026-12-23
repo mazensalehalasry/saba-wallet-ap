@@ -8,14 +8,16 @@ cat >> AppDelegate.swift <<'SWIFT'
 import WebKit
 
 class SabaViewController: CAPBridgeViewController {
-    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
-        let config = super.webViewConfiguration(for: instanceConfiguration)
-        let selector = NSSelectorFromString("_setUseSystemAppearance:")
-        if #available(iOS 26.0, *), config.preferences.responds(to: selector) {
+    override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
+        let view = super.webView(with: frame, configuration: configuration)
+        let selector = NSSelectorFromString("_setUseSystemAppearance:") // set before the page loads
+        if #available(iOS 26.0, *) {
             typealias Setter = @convention(c) (AnyObject, Selector, ObjCBool) -> Void
-            unsafeBitCast(config.preferences.method(for: selector), to: Setter.self)(config.preferences, selector, true)
+            for target in [view, configuration.preferences] as [NSObject] where target.responds(to: selector) {
+                unsafeBitCast(target.method(for: selector), to: Setter.self)(target, selector, true)
+            }
         }
-        return config
+        return view
     }
 }
 SWIFT

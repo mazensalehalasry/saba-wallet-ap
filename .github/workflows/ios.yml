@@ -25,3 +25,8 @@ jobs:
           zip -qr saba-wallet-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: saba-wallet-ios, path: capacitor/saba-wallet-unsigned.ipa }
+      - name: Prove Apple's glass on an iOS 26 simulator
+        run: sh ios-glass-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: glass-screenshots, path: capacitor/glass-*.png, if-no-files-found: ignore }
