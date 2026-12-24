@@ -1711,9 +1711,9 @@ html.app.dev-on .statusbar > * { visibility: visible; }
 .st-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
 /* iPhone, light theme: header over the white page (user 23-12). Light soft fade, dark status icons, light glass */
-.device[data-os="ios"] .home-top::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .25s; background: linear-gradient(var(--bg-app) 45%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
+.device[data-os="ios"] .home-top::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; background: linear-gradient(var(--bg-app) 45%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
 .device[data-os="ios"][data-theme="light"] .home-top { background: linear-gradient(#004651 50%, rgba(0,70,81,0) 80%); } /* ends at 107px, just before headTone() switches at 112: teal never fades over white */
-.device[data-os="ios"][data-theme="light"].hd-light .home-top { background: none; } .device[data-os="ios"][data-theme="light"].hd-light .home-top::before { opacity: 1; }
+.device[data-os="ios"][data-theme="light"].hd-light .home-top { background: none; } .device[data-os="ios"][data-theme="light"].hd-light .home-top::before { opacity: 1; transition: opacity .25s; } /* comes softly, leaves at once: a white band stayed over the teal after a quick scroll to the top (24-12) */
 .device[data-os="ios"][data-theme="light"].hd-light:has(.home.active) .statusbar { color: var(--text); background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .device[data-os="ios"][data-theme="light"].hd-light .home-top :is(.profile-pill, .icon-btn) { color: var(--text); background: rgba(255,255,255,.62) !important; box-shadow: inset 1.2px 1.2px 0 rgba(255,255,255,.95), inset -1px -1px 0 rgba(0,52,60,.08), inset 0 0 12px rgba(255,255,255,.35), 0 6px 16px -8px rgba(0,40,48,.28) !important; }
 .device[data-os="ios"][data-theme="light"].hd-light .home-top :is(.profile-pill .chev, .icon-btn svg.i) { color: var(--icon); stroke: none; }
@@ -1827,6 +1827,11 @@ html.app.dev-on .statusbar > * { visibility: visible; }
 /* iPhone with Apple's own tab bar (user 23-12): the four tabs in one bar and Saba Pay as a round button beside it. Ours is the plan under Apple's: same places, seen only behind a sheet, the tour or the lock */
 #device.nt .tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; margin-inline-end: 72px; }
 #device.nt .tabbar .scan { position: absolute; inset-inline-end: -72px; top: 0; width: 62px !important; height: 62px !important; border-radius: 31px !important; }
+/* iPhone app: Apple's own control fades in over ours (app.js, SabaGlass), so ours is plain. Two kinds of glass taking turns was the flicker of 24-12 */
+#device.nt[data-os="ios"] :is(.pl-seg, .pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *) { -apple-visual-effect: none !important; background: rgba(255,255,255,.72) !important; }
+#device.nt[data-os="ios"][data-theme="dark"] :is(.pl-seg, .pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *), #device.nt[data-os="ios"] :is(.home-hero, .home-top, .scan-screen) :is(.profile-pill, .glass-actions button, .icon-btn, .back, .scan-tools button) { background: rgba(255,255,255,.12) !important; }
+#device.nt[data-os="ios"][data-theme="light"].hd-light .home-top :is(.profile-pill, .icon-btn) { background: rgba(255,255,255,.72) !important; }
+#device.nt .home-top :is(.profile-pill, .icon-btn, svg.i) { transition: none; }
 #device .ng { opacity: 0 !important; transition: none !important; -apple-visual-effect: none !important; } /* Apple's own control stands here (app.js, SabaGlass) */
 #device.nt .tabbar.tb-plan { visibility: hidden; -apple-visual-effect: none !important; } /* WebKit keeps drawing the glass of a hidden element */
 

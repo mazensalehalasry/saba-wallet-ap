@@ -1,0 +1,163 @@
+#!/bin/sh
+# CI only: five journeys with real touches on an iOS 26 simulator, light then dark, on video (user 24-12). Run after ios-glass.sh and "npx cap sync ios",
+# before ios-glass-test.sh, which changes the app's code. The page is put back at the end.
+export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer
+PAGE=ios/App/App/public/index.html
+cp "$PAGE" page.keep; rm -rf journeys; mkdir -p journeys ios/App/Journeys
+
+# a small reporter in the page: where things are and what moved. The test reads it as text; the three dots at the edge open a page without looking for it
+cat > probe.html <<'HTML'
+<script>
+(() => { const n = +(localStorage.getItem('jn') || 0); localStorage.setItem('jn', n + 1); const set = { 'sw-tour': 1, 'sw-asked': 1, 'sw-ntf-asked': 1, 'sw-seen': 1, 'sw-user': '77123412', 'sw-phone': '77 12 34 12', 'sw-lang': 'ar', 'sw-theme': n % 2 ? 'dark' : 'light' };
+  for (const k in set) localStorage.setItem(k, set[k]); })();
+addEventListener('load', () => {
+  let shift = 0, toggles = 0; const see = () => { shift = Math.max(shift, Math.abs(scrollY), Math.abs(visualViewport.offsetTop)); }; addEventListener('scroll', see); visualViewport.addEventListener('scroll', see);
+  new MutationObserver(l => l.forEach(m => { if (/\bng\b/.test(m.oldValue || '') !== m.target.classList.contains('ng')) toggles++; })).observe(device, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  const p = document.body.appendChild(document.createElement('p')); p.style.cssText = 'position:fixed;left:0;bottom:0;width:300px;height:3px;margin:0;overflow:hidden;font-size:2px;color:rgba(0,0,0,.02);z-index:99;pointer-events:none';
+  const dot = (y, f) => { const b = document.body.appendChild(document.createElement('i')); b.style.cssText = `position:fixed;left:0;top:${y}px;width:14px;height:14px;z-index:99`; b.addEventListener('click', f); };
+  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; });
+  const at = e => { if (!e || !e.getClientRects().length) return '0,0,0,0'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }, q = s => current.querySelector(s);
+  setInterval(() => { p.textContent = ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg'))].join(' '); }, 150);
+});
+</script>
+HTML
+cat probe.html >> "$PAGE"
+
+cat > ios/App/Journeys/Journeys.swift <<'SWIFT'
+import XCTest
+
+final class Journeys: XCTestCase {
+    let app = XCUIApplication(), zero = Date()
+    var theme = "", bad: [String] = []
+
+    func say(_ s: String) { // on the computer's own disk: the simulator shares it
+        print(s)
+        let f = "/tmp/journeys.txt"
+        if !FileManager.default.fileExists(atPath: f) { FileManager.default.createFile(atPath: f, contents: nil) }
+        if let h = FileHandle(forWritingAtPath: f) { h.seekToEndOfFile(); h.write((s + "\n").data(using: .utf8)!); h.closeFile() }
+    }
+    func mark(_ n: String) { say("MARK \(theme)-\(n) \(Date().timeIntervalSince1970)") }
+    func check(_ ok: Bool, _ what: String, _ more: String = "") { say("\(ok ? "ok" : "FAIL") \(theme) \(what) \(more)"); if !ok { bad.append(what) } }
+    func page() -> [String: String] {
+        let t = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'JJ '")).firstMatch
+        guard t.exists else { return [:] }
+        let w = t.label.split(separator: " ").map(String.init)
+        var d = ["at": w.count > 1 ? w[1] : ""]
+        for x in w.dropFirst(2) { let p = x.split(separator: "=", maxSplits: 1).map(String.init); if p.count == 2 { d[p[0]] = p[1] } }
+        return d
+    }
+    func box(_ k: String) -> CGRect { let n = (page()[k] ?? "").split(separator: ",").compactMap { Double($0) }; return n.count == 4 ? CGRect(x: n[0], y: n[1], width: n[2], height: n[3]) : .zero }
+    func spot(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
+    func tap(_ k: String) { let r = box(k); spot(r.midX, r.midY).tap() }
+    func until(_ s: Double, _ f: () -> Bool) -> Bool { let end = Date() + s; while Date() < end { if f() { return true }; usleep(150_000) }; return f() }
+    func rest(_ s: Double) { usleep(UInt32(s * 1_000_000)) }
+    func pull(_ x: CGFloat, _ a: CGFloat, _ b: CGFloat, _ v: XCUIGestureVelocity = .slow, hold: Double = 0) { spot(x, a).press(forDuration: 0.05, thenDragTo: spot(x, b), withVelocity: v, thenHoldForDuration: hold) }
+
+    // the same place in pictures taken one after another: how many times it changed
+    func changes(_ r: CGRect, for seconds: Double) -> Int {
+        var last: [UInt8]? = nil, n = 0; let end = Date() + seconds
+        while Date() < end {
+            guard let img = XCUIScreen.main.screenshot().image.cgImage else { continue }
+            let k = CGFloat(img.width) / app.frame.width
+            guard let cut = img.cropping(to: CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k)) else { continue }
+            var px = [UInt8](repeating: 0, count: 80 * 24)
+            CGContext(data: &px, width: 80, height: 24, bitsPerComponent: 8, bytesPerRow: 80, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)?.draw(cut, in: CGRect(x: 0, y: 0, width: 80, height: 24))
+            if let l = last, zip(l, px).contains(where: { abs(Int($0) - Int($1)) > 14 }) { n += 1 }
+            last = px
+        }
+        return n
+    }
+    func keyboardTop() -> CGFloat { let k = app.keyboards.firstMatch; return k.exists ? k.frame.minY : app.frame.maxY }
+
+    func run(_ name: String) {
+        theme = name
+        mark("1-open"); let t = Date()
+        app.launch()
+        check(until(90) { page()["at"] == "signin" }, "the app opens", String(format: "%.1f s", Date().timeIntervalSince(t)))
+        rest(1); check(page()["theme"] == name, "theme", page()["theme"] ?? "-")
+
+        mark("2-login")
+        tap("pin"); check(until(20) { app.keyboards.firstMatch.exists }, "keyboard on sign in"); rest(1)
+        app.typeText("1234"); rest(0.5); tap("enter")
+        check(until(30) { page()["at"] == "home" }, "home opens")
+        rest(1.6)
+        let head = CGRect(x: 0, y: 48, width: app.frame.width, height: 64)
+        check(changes(head, for: 10) == 0, "nothing flickers in the header for 10 s")
+        spot(7, 487).tap() // count from here
+        pull(200, 700, 250, .fast); rest(0.6); pull(200, 250, 760, .fast); rest(0.3); pull(200, 300, 760, .fast); rest(2)
+        check(changes(head, for: 3) == 0, "nothing flickers after a quick scroll", "toggles=\(page()["toggles"] ?? "-")")
+
+        mark("3-refresh")
+        pull(200, 330, 560, .slow, hold: 0.6); rest(5)
+        check(page()["at"] == "home", "still home after the refresh")
+
+        mark("4-pay")
+        spot(7, 407).tap(); check(until(10) { page()["at"] == "svcform" || box("amt").width > 0 }, "the transfer page opens", page()["at"] ?? "-"); rest(1.2)
+        spot(7, 487).tap()
+        tap("amt"); check(until(15) { app.keyboards.firstMatch.exists }, "number keys"); rest(1.4)
+        var next = box("next"), top = keyboardTop()
+        check(next.height > 30 && next.maxY <= top + 1 && next.minY > 80, "the button is whole over the number keys", "button \(Int(next.minY))-\(Int(next.maxY)) keys from \(Int(top))")
+        check(!app.toolbars.firstMatch.exists, "no strip of arrows")
+        app.typeText("100"); rest(0.4)
+        let y = box("title").minY
+        for _ in 0..<3 { pull(200, 420, 220, .default); rest(0.4) }
+        check(abs(box("title").minY - y) < 1 && page()["shift"] == "0", "the page does not shake when scrolled", "shift=\(page()["shift"] ?? "-")")
+        if box("text").width > 0, box("text").midY < top { tap("text"); rest(1.6); next = box("next"); top = keyboardTop()
+            check(next.maxY <= top + 1 && next.height > 30, "the button is whole over the letters", "button \(Int(next.minY))-\(Int(next.maxY)) keys from \(Int(top))") }
+        for _ in 0..<3 where app.keyboards.firstMatch.exists { pull(200, 180, 330, .default); rest(0.8) }
+        check(!app.keyboards.firstMatch.exists, "a pull down closes the keys")
+
+        mark("5-switch")
+        spot(7, 447).tap(); check(until(10) { page()["at"] == "places" }, "the map opens"); rest(2.5)
+        let s = box("seg"), was = page()["type"]
+        for _ in 0..<2 { let left = spot(s.minX + s.width * 0.25, s.midY), right = spot(s.minX + s.width * 0.75, s.midY)
+            right.press(forDuration: 0.1, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.5); rest(1); if page()["type"] != was { break }
+            left.press(forDuration: 0.1, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.5); rest(1); if page()["type"] != was { break } }
+        check(page()["type"] != was, "the switch follows the finger", "\(was ?? "-") to \(page()["type"] ?? "-")")
+        rest(1); mark("end")
+        app.terminate()
+    }
+    func testJourneys() {
+        continueAfterFailure = true
+        run("light"); run("dark")
+        say("DONE \(bad.count) failed")
+        XCTAssert(bad.isEmpty, bad.joined(separator: "; "))
+    }
+}
+SWIFT
+
+cat > journeys.rb <<'RUBY'
+require 'xcodeproj'
+p = Xcodeproj::Project.open('ios/App/App.xcodeproj')
+app = p.targets.find { |t| t.name == 'App' }
+t = p.new_target(:ui_test_bundle, 'Journeys', :ios, '18.0')
+t.add_file_references([p.new_group('Journeys', 'Journeys').new_file('Journeys.swift')])
+t.add_dependency(app)
+t.build_configurations.each { |c| c.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER' => 'com.sabaafrican.prototype.wallet.journeys', 'PRODUCT_NAME' => 'Journeys', 'TEST_TARGET_NAME' => 'App', 'GENERATE_INFOPLIST_FILE' => 'YES', 'SWIFT_VERSION' => '5.0') }
+(p.root_object.attributes['TargetAttributes'] ||= {})[t.uuid] = { 'TestTargetID' => app.uuid }
+p.save
+s = Xcodeproj::XCScheme.new
+s.add_build_target(app); s.add_test_target(t); s.set_launch_target(app)
+s.save_as(p.path, 'Journeys', true)
+RUBY
+cp -R ios/App/App.xcodeproj project.keep
+ruby -e "require 'xcodeproj'" 2> /dev/null || gem install xcodeproj --no-document > /dev/null 2>&1 || sudo gem install xcodeproj --no-document > /dev/null
+ruby journeys.rb || { echo "::error title=journeys::the test target was not made"; exit 1; }
+
+DEV=$(xcrun simctl list devices available | awk '/^-- iOS 26/{on=1;next} /^--/{on=0} on && /iPhone/' | grep -E 'iPhone 1[67]' | grep Pro | head -1 | grep -oE '[0-9A-F-]{36}')
+[ -n "$DEV" ] || { echo "::error title=journeys::no iOS 26 simulator on this machine"; exit 1; }
+SPACE=$( [ -d ios/App/App.xcworkspace ] && echo "-workspace ios/App/App.xcworkspace" || echo "-project ios/App/App.xcodeproj" )
+xcodebuild build-for-testing $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild -quiet > jb.txt 2>&1 || { echo "::error title=journeys build::$(grep -iE 'error' jb.txt | head -c 3000 | tr '\n' ' ')"; exit 1; }
+xcrun simctl boot "$DEV" 2> /dev/null; xcrun simctl bootstatus "$DEV" -b > /dev/null
+defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false # the keys on the screen, as on a phone
+rm -f /tmp/journeys.txt
+xcrun simctl io "$DEV" recordVideo --codec h264 --force journeys/journeys.mov > rec.txt 2>&1 &
+REC=$!
+i=0; until grep -q 'Recording started' rec.txt || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
+echo "START $(date +%s)" > journeys/result.txt
+xcodebuild test-without-building $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild > jt.txt 2>&1; CODE=$?
+kill -INT $REC; wait $REC
+cat /tmp/journeys.txt >> journeys/result.txt
+cp page.keep "$PAGE"; rm -rf ios/App/App.xcodeproj ios/App/Journeys; mv project.keep ios/App/App.xcodeproj
+echo "::notice title=journeys::$(grep -E '^(ok|FAIL|DONE)' journeys/result.txt | tr '\n' ';' | head -c 3900)"
+[ $CODE = 0 ] || { grep -q '^DONE' journeys/result.txt || echo "::error title=journeys stopped::$(grep -iE 'error|failed|crash' jt.txt | tail -15 | tr '\n' ' ' | head -c 3000)"; exit 1; }

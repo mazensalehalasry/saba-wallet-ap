@@ -40,7 +40,7 @@ extension SabaViewController {
         func tree(_ v: UIView, _ d: Int) -> String { d > 4 ? "" : v.subviews.map { let f = $0.convert($0.bounds, to: nil); return "\(d)\(String(describing: type(of: $0)).prefix(26)) \(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height)); " + tree($0, d + 1) }.joined() }
         print("GLASSVIEWS n=\(g.live.count) switch=\(g.live.values.contains { $0 is SabaGlass.Switch }) :: \(g.live.values.map { "\(type(of: $0)) \($0.frame)" }.joined(separator: "; ")) :: \(g.live.values.first { $0 is SabaGlass.Switch }.map { tree($0, 0) } ?? "")")
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
-            if let s = g.live.values.compactMap({ $0 as? SabaGlass.Switch }).first { s.seg.selectedSegmentIndex = 1; s.seg.sendActions(for: .valueChanged) }
+            if let s = g.live.values.compactMap({ $0 as? SabaGlass.Switch }).first { s.pick(1) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { w.evaluateJavaScript("pl.type") { r, _ in
                 let back = g.live.values.compactMap { $0 as? UIButton }.min { $0.frame.minY + $0.frame.minX / 1000 < $1.frame.minY + $1.frame.minX / 1000 }
                 back?.sendActions(for: .touchUpInside)

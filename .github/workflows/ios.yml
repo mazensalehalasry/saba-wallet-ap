@@ -26,8 +26,29 @@ jobs:
           zip -qr saba-wallet-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: 'saba-wallet-ios-${{ matrix.mac }}', path: capacitor/saba-wallet-unsigned.ipa }
+      - name: Five journeys with real touches, on video
+        timeout-minutes: 40
+        run: sh ios-journeys.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'journeys-${{ matrix.mac }}', path: capacitor/journeys, if-no-files-found: ignore }
       - name: Prove Apple's glass on an iOS 26 simulator
+        if: success() || failure()
         run: sh ios-glass-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'glass-screenshots-${{ matrix.mac }}', path: capacitor/glass-*.png, if-no-files-found: ignore }
+  pictures: # the journeys as sheets of pictures in the notices: a job holds 50 notices, so several share them
+    needs: ipa
+    if: always()
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { pattern: 'journeys-*' }
+      - run: bash capacitor/journey-pictures.sh $(( ${{ matrix.part }} * 5 + 1 ))
+      - run: bash capacitor/journey-pictures.sh $(( ${{ matrix.part }} * 5 + 2 ))
+      - run: bash capacitor/journey-pictures.sh $(( ${{ matrix.part }} * 5 + 3 ))
+      - run: bash capacitor/journey-pictures.sh $(( ${{ matrix.part }} * 5 + 4 ))
+      - run: bash capacitor/journey-pictures.sh $(( ${{ matrix.part }} * 5 + 5 ))

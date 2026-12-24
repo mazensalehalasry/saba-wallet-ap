@@ -20,8 +20,8 @@ function go(name) {
 
 const onEnter = {
   splash() { flow.in = false; $$('.splash-mark, .splash-bank', screens.splash).forEach(e => e.replaceWith(e.cloneNode(true))); /* replay the intro each time */ clearTimeout(splashTimer);
-    const seen = localStorage.getItem('sw-seen'), k = seen ? 2.4 : 1; if (seen) screens.splash.getAnimations({ subtree: true }).forEach(a => { a.playbackRate = k; }); // whole only the first time (user 23-12)
-    splashTimer = setTimeout(() => { if (current !== screens.splash) return; if (!seen) return go('onboarding'); signinReturning(); if (quick.on('bio') && !bioStale()) setTimeout(() => $('#sheetWrap').hidden && !flow.in && faceId(), 450); }, 3700 / k); },
+    const seen = localStorage.getItem('sw-seen'); // the same speed on every open (user 24-12)
+    splashTimer = setTimeout(() => { if (current !== screens.splash) return; if (!seen) return go('onboarding'); signinReturning(); if (quick.on('bio') && !bioStale()) setTimeout(() => $('#sheetWrap').hidden && !flow.in && faceId(), 450); }, 3700); },
   onboarding() { setSlide(0); },
   signin() { flow.in = false; localStorage.setItem('sw-seen', '1'); /* onboarding only on the first open */ flow.guest = false; loginPin.value = ''; if (loginPin.type === 'text') $('#loginEye').click(); pinErr(''); if (!phone.value && flow.mode === 'login') { phone.value = localStorage.getItem('sw-phone') || ''; phone.dispatchEvent(new Event('input')); } if (flow.mode === 'signup') setTimeout(() => phone.focus(), 350); tries.paint(); },
   otp() { otp.reset(); $('#otpChange').hidden = !['login', 'signup'].includes(flow.mode); },
@@ -1631,7 +1631,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     const msg = { show: under ? 'under' : off ? 'off' : 'on', at: Object.values(TABS).findIndex(s => $(s, tabbar).hasAttribute('aria-current')), dark: tone === 'dark', rtl: getComputedStyle(device).direction === 'rtl', small: tabbar.classList.contains('tb-min') && getComputedStyle(tabbar).transform !== 'none',
       bar: box(tabbar), pay: box(scan, tabbar.offsetLeft, tabbar.offsetTop), names: [...Object.values(TABS), '.scan'].map(s => $(s, tabbar).getAttribute('aria-label')), icons };
     const key = JSON.stringify(msg); if (key === sent) return; sent = key; native.postMessage(msg);
-    clearTimeout(wait); if (under) tabbar.classList.remove('tb-plan'); else wait = setTimeout(() => tabbar.classList.add('tb-plan'), 90); // Apple's bar is up before ours goes
+    clearTimeout(wait); if (under) tabbar.classList.remove('tb-plan'); else wait = setTimeout(() => tabbar.classList.add('tb-plan'), 280); // Apple's bar is whole before ours goes
   };
   window.nativeTab = i => (i < 0 ? $('.scan', tabbar) : $(Object.values(TABS)[i], tabbar)).click();
   const seen = new MutationObserver(sync); seen.observe(device, { attributes: true, attributeFilter: ['class', 'dir', 'data-theme'] });
@@ -1640,11 +1640,13 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
 })();
 
 /* Every other glass control on iPhone, iOS 26 and later (user 23-12): Apple's own glass buttons and switch over the page (capacitor/ios-glass.sh, SabaGlass).
-   The page's control stays underneath as the plan. It shows whenever it moves, something covers it or the keyboard is open; Apple's takes its place once it rests.
+   The page's control stays underneath as the plan, plain, without WebKit's glass. It shows while it moves or something covers it; Apple's fades in over it once it rests,
+   and ours goes only when Apple's is whole, so there is never a gap or two glasses (the flicker of 24-12).
    Controls inside a scrolling page (quick actions, my QR, custom search) are sent with their place in the page, and the app moves them with the scroll view itself.
    shortcut: the branch cards and the map-type pair keep the CSS glass, they hold several buttons each */
 (() => {
   const native = window.webkit?.messageHandlers?.sabaGlass; if (!native) return;
+  const drawn = new WeakMap(); // the pictures of a control, by its look: coming back to a page needs no new drawing
   const SEL = '.glass-actions button, button.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg';
   const live = new Map(), ids = new WeakMap(), els = [], files = new Map(); let sent = '', queued = 0, art = null, lost = false;
   const load = src => { if (!files.has(src)) { if (files.size > 60) files.clear(); const i = new Image(); i.src = src; files.set(src, i.decode().then(() => i)); } return files.get(src); };
@@ -1677,26 +1679,31 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     return c.toDataURL().split(',')[1];
   };
   const look = e => [e, ...e.querySelectorAll('*')].map(n => { const s = getComputedStyle(n); return s.color + s.backgroundImage.slice(-60); }).join() + e.innerHTML + e.offsetWidth;
-  const draw = async (e, s) => { // one picture, or one for each side of a switch
+  const draw = async e => { // one picture, or one for each side of a switch
     art ||= new DOMParser().parseFromString(await (await fetch('assets/icons.svg')).text(), 'image/svg+xml');
     const parts = e.matches('.pl-seg') ? $$('button', e) : null;
-    s.img = await (parts ? Promise.all(parts.map(b => { const k = [...b.children], a = k.map(x => x.getBoundingClientRect()), x = Math.min(...a.map(r => r.left)) - 1, w = Math.max(...a.map(r => r.right)) + 1 - x, r = b.getBoundingClientRect(); return paint(k, new DOMRect(x, r.y, w, r.height)); }))
+    const seg = parts?.map(b => b.getAttribute('aria-selected')), still = parts && [e, ...e.querySelectorAll('*')]; if (still) still.forEach(n => { n.style.transition = 'none'; });
+    const as = on => { parts.forEach(b => b.setAttribute('aria-selected', on)); return parts.map(b => { const k = [...b.children], a = k.map(x => x.getBoundingClientRect()), x = Math.min(...a.map(r => r.left)) - 1, w = Math.max(...a.map(r => r.right)) + 1 - x, r = b.getBoundingClientRect(); return paint(k, new DOMRect(x, r.y, w, r.height)); }); }; // paint() reads all its colours at once, before it waits
+    const both = parts && [...as(false), ...as(true)]; if (parts) { parts.forEach((b, i) => b.setAttribute('aria-selected', seg[i])); void e.offsetWidth; still.forEach(n => { n.style.transition = ''; }); }
+    return await (parts ? Promise.all(both)
       : paint([e, ...e.querySelectorAll('*')].filter(n => n !== e), e.getBoundingClientRect()).then(i => [i]));
   };
   const sync = () => {
-    queued = 0; const now = performance.now(), typing = document.activeElement?.matches('input:not([type=checkbox]), textarea') && visualViewport.height < screen.height - 150 /* the keyboard is up, the page may be pushed */, items = [];
-    const want = new Set(typing || window.loader?.on || document.hidden || device.matches('.locked, .veil, .swiping') || $('.sheet-out') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current));
+    queued = 0; const now = performance.now(), pulled = $('#homeScroll.pulling'), items = [];
+    const want = new Set(window.loader?.on || document.hidden || device.matches('.locked, .veil, .swiping') || $('.sheet-out') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current).filter(e => !(pulled?.contains(e) && !e.closest('.home-top')))); // pulled down to refresh: the page moves its own
     for (const e of live.keys()) if (!want.has(e)) { e.classList.remove('ng'); live.delete(e); }
     for (const e of want) {
       const r = e.getBoundingClientRect(), css = getComputedStyle(e), sc = scroller(e), box = [r.x, r.y + (sc?.scrollTop || 0), r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { box: null, since: 0, on: 0, key: '', img: null }; live.set(e, s);
       const free = r.width && css.visibility !== 'hidden' && !e.disabled && (sc ? !lost : e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
       if (!free || !s.box || box.some((v, i) => Math.abs(v - s.box[i]) >= 1)) { s.box = box; s.since = now; }
       if (!free || now - s.since < 200) { s.on = 0; e.classList.remove('ng'); continue; } // resting, and nothing over it
-      const key = look(e); if (key !== s.key) { s.key = key; draw(e, s).then(sync, () => {}); }
+      const key = look(e), dark = css.colorScheme === 'dark', old = drawn.get(e) || drawn.set(e, new Map()).get(e);
+      if (key !== s.key) { s.key = key; const use = img => { if (s.key === key) { s.img = img; s.dark = dark; } }; // the glass turns dark or light together with its picture
+        if (old.has(key)) use(old.get(key)); else draw(e).then(img => { if (old.size > 12) old.clear(); old.set(key, img); use(img); sync(); }, () => {}); }
       if (!s.img) continue;
       if (!ids.has(e)) ids.set(e, els.push(e) - 1);
-      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: css.colorScheme === 'dark', rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, at: e.matches('.pl-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
-      if (!s.on) s.on = now; else if (now - s.on > 90) e.classList.add('ng'); // Apple's is up before ours goes
+      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, at: e.matches('.pl-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
+      if (!s.on) s.on = now; else if (now - s.on > 280) e.classList.add('ng'); // Apple's is whole before ours goes
     }
     const msg = JSON.stringify(items); if (msg !== sent) { sent = msg; native.postMessage(items); }
   };
@@ -1965,6 +1972,9 @@ window.Capacitor?.Plugins?.App?.addListener('backButton', androidBack);
   vv.addEventListener('resize', () => { sync(); still(); }); vv.addEventListener('scroll', still); addEventListener('scroll', still); addEventListener('resize', sync);
   document.addEventListener('focusin', () => setTimeout(() => { still(); reveal(); }, 30)); document.addEventListener('input', () => requestAnimationFrame(reveal));
   document.addEventListener('click', e => { if (on && !e.target.closest('input, textarea, select, label, button, a')) document.activeElement?.blur(); }); // a tap beside the field closes it
+  let from = null; // so does pulling the page down from its top, as in Apple's apps: the number keys have no key of their own for it
+  document.addEventListener('touchstart', e => { let a = e.target; while (a && a !== device && !(a.scrollTop > 0)) a = a.parentElement; from = on && e.touches.length === 1 && (!a || a === device) ? e.touches[0].clientY : null; }, { passive: true });
+  document.addEventListener('touchmove', e => { if (from != null && e.touches[0].clientY - from > 56) { from = null; document.activeElement?.blur(); } }, { passive: true });
 })();
 
 /* Review page only: devices by use, StatCounter Djibouti (Samsung, Xiaomi, Apple) and Counterpoint 2026. [name, os, width, height, three buttons], sizes in dp / pt.

@@ -18,8 +18,43 @@ class SabaViewController: CAPBridgeViewController {
                 unsafeBitCast(target.method(for: selector), to: Setter.self)(target, selector, true)
             }
         }
+        view.isOpaque = false // white showed between the opening screen and the first picture of the page
+        view.backgroundColor = UIColor(red: 0, green: 104 / 255, blue: 120 / 255, alpha: 1)
         if #available(iOS 26.0, *) { view.addSubview(SabaGlass(web: view, talk: configuration.userContentController)); view.addSubview(SabaTabs(web: view, talk: configuration.userContentController)) }
         return view
+    }
+
+    // The keyboard (24-12): the page makes its own room for it (kbInset in app.js), so WebKit must not move the page as well: the two together shook it.
+    // The strip of arrows over the keyboard covered the button under the field, so it goes; a tap beside the field or a pull down closes the keyboard.
+    var pin: NSKeyValueObservation?
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        guard let web = webView else { return }
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.bounces = false
+        pin = web.scrollView.observe(\.contentOffset) { s, _ in MainActor.assumeIsolated { if s.contentOffset != .zero { s.contentOffset = .zero } } }
+        let news = NotificationCenter.default
+        for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification, UIResponder.keyboardWillHideNotification, UIResponder.keyboardDidHideNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification] {
+            news.removeObserver(web, name: name, object: nil)
+        }
+        news.addObserver(self, selector: #selector(keyboard), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        news.addObserver(self, selector: #selector(keyboard), name: UIResponder.keyboardWillHideNotification, object: nil)
+        noStrip(web)
+    }
+    @objc func keyboard(_ n: Notification) {
+        guard let web = webView, let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        let over = n.name == UIResponder.keyboardWillHideNotification ? 0 : max(0, web.bounds.maxY - web.convert(end, from: nil).minY)
+        web.evaluateJavaScript("window.kbInset && kbInset(\(Int(over.rounded())))")
+    }
+    func noStrip(_ web: WKWebView) {
+        guard let page = web.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }), let base = object_getClass(page) else { return }
+        let name = "SabaPageView"
+        if NSClassFromString(name) == nil, let made = objc_allocateClassPair(base, name, 0) {
+            let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+            class_addMethod(made, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(none), "@@:")
+            objc_registerClassPair(made)
+        }
+        if let bare = NSClassFromString(name) { object_setClass(page, bare) }
     }
 
     // WebKit draws each glass element in a SwiftUI view, and SwiftUI keeps its content out of the safe area: glass under the status bar or over the
@@ -108,16 +143,72 @@ final class SabaTabs: UIView, UITabBarDelegate, WKScriptMessageHandler {
         shown = show; self.small = small
         if show == "on" { isHidden = false }
         let change = { self.transform = shape; self.alpha = show == "off" ? 0 : 1 }
-        if fast { change(); isHidden = show != "on"; return }
+        if fast { // fades over the page's own bar, which stands in the same place: no gap between the two
+            if show == "on" { alpha = 0; transform = shape }
+            UIView.animate(withDuration: 0.16, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: { self.alpha = show == "on" ? 1 : 0; self.transform = shape }) { _ in self.isHidden = self.shown != "on" }
+            return
+        }
         UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: change) { _ in self.isHidden = self.shown != "on" }
     }
 }
 // Apple's own glass buttons and two-way switch over the page's fixed controls. app.js says where they stand and what they show, and takes the taps.
 @available(iOS 26.0, *)
 final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelegate {
-    final class Switch: UIVisualEffectView { let seg = UISegmentedControl() }
+    // Two sides under one sheet of glass (24-12). Apple's segmented control turned its thumb clear while it was dragged and the names could not be read:
+    // here the thumb stays teal, and each name is drawn twice, dark and white, with the white one showing only where the thumb is.
+    final class Switch: UIVisualEffectView {
+        let thumb = UIView(), white = UIView(), hole = UIView()
+        var dark: [UIImageView] = [], light: [UIImageView] = [], at = 0, rtl = false, x: CGFloat?, picked: (Int) -> Void = { _ in }
+        override init(effect: UIVisualEffect?) {
+            super.init(effect: effect)
+            thumb.backgroundColor = UIColor(red: 0, green: 104 / 255, blue: 120 / 255, alpha: 1)
+            hole.backgroundColor = .black
+            white.mask = hole
+            for v in [thumb, white] { v.isUserInteractionEnabled = false }
+            contentView.addSubview(thumb); contentView.addSubview(white)
+            contentView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+            contentView.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragged)))
+        }
+        required init?(coder: NSCoder) { fatalError("built in code only") }
+        var count: Int { max(1, dark.count) }
+        var part: CGFloat { (bounds.width - 8) / CGFloat(count) }
+        func left(_ i: Int) -> CGFloat { 4 + part * CGFloat(rtl ? count - 1 - i : i) }
+        func side(_ x: CGFloat) -> Int { let i = min(count - 1, max(0, Int((x - 4) / part))); return rtl ? count - 1 - i : i }
+        func show(_ pictures: [UIImage?]) { // first every name dark, then every name white
+            for v in dark + light { v.removeFromSuperview() }
+            let half = pictures.count / 2, make = { (p: UIImage?) in let v = UIImageView(image: p); v.contentMode = .center; return v }
+            dark = pictures.prefix(half).map(make); light = pictures.suffix(half).map(make)
+            for v in dark { contentView.insertSubview(v, belowSubview: thumb) }
+            for v in light { white.addSubview(v) }
+            place()
+        }
+        func place(big: Bool = false) {
+            guard bounds.width > 8 else { return }
+            white.frame = bounds
+            for (i, v) in dark.enumerated() { v.frame = CGRect(x: left(i), y: 0, width: part, height: bounds.height) }
+            for (i, v) in light.enumerated() { v.frame = CGRect(x: left(i), y: 0, width: part, height: bounds.height) }
+            let f = CGRect(x: x ?? left(at), y: 4, width: part, height: bounds.height - 8).insetBy(dx: big ? -2 : 0, dy: big ? -2 : 0)
+            thumb.frame = f; hole.frame = f
+            thumb.layer.cornerRadius = f.height / 2; hole.layer.cornerRadius = f.height / 2
+        }
+        override func layoutSubviews() { super.layoutSubviews(); if x == nil { place() } }
+        func go(_ i: Int) {
+            at = i; x = nil
+            UIView.animate(withDuration: 0.38, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.place() }
+        }
+        func pick(_ i: Int) { let new = i != at; go(i); if new { picked(i) } }
+        @objc func tapped(_ g: UITapGestureRecognizer) { pick(side(g.location(in: contentView).x)) }
+        @objc func dragged(_ g: UIPanGestureRecognizer) {
+            switch g.state {
+            case .began, .changed: x = min(4 + part * CGFloat(count - 1), max(4, g.location(in: contentView).x - part / 2)); place(big: true)
+            case .ended: pick(side(g.location(in: contentView).x))
+            default: go(at)
+            }
+        }
+    }
     weak var web: WKWebView?
     var live: [Int: UIView] = [:], art: [Int: [String]] = [:]
+    var fresh: Set<Int> = [] // still fading in
     var place: [Int: CGRect] = [:], rides: [Int: UIScrollView] = [:], watch: [Int: NSKeyValueObservation] = [:], from: CGFloat = 0 // controls inside a scrolling page
 
     init(web: WKWebView, talk: WKUserContentController) {
@@ -168,15 +259,28 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
                     button.configuration = c; button.tag = gold ? 1 : 0
                 }
             } else if let sw = v as? Switch {
-                let side: UISemanticContentAttribute = s["rtl"] as? Bool == true ? .forceRightToLeft : .forceLeftToRight
-                if sw.seg.semanticContentAttribute != side { sw.seg.semanticContentAttribute = side }
-                for (i, p) in (pictures ?? []).enumerated() { if i < sw.seg.numberOfSegments { sw.seg.setImage(p, forSegmentAt: i) } else { sw.seg.insertSegment(with: p, at: i, animated: false) } }
-                if sw.seg.selectedSegmentIndex != at { sw.seg.selectedSegmentIndex = at }
+                let rtl = s["rtl"] as? Bool == true
+                if sw.rtl != rtl { sw.rtl = rtl; sw.place() }
+                if sw.at != at, sw.x == nil { if sw.dark.isEmpty { sw.at = at } else { sw.go(at) } }
+                if let pictures { sw.show(pictures) }
             }
         }
         for id in live.keys where !kept.contains(id) { drop(id) }
+        for id in fresh { // it has its place and its picture now
+            guard let v = live[id], !(v is Switch) else { continue } // Apple: an effect view must not be see-through, its glass goes out. The page's switch under it looks the same
+            let full = rides[id] == nil ? 1 : v.alpha
+            v.alpha = 0
+            UIView.animate(withDuration: 0.2, delay: 0, options: .allowUserInteraction, animations: { v.alpha = full })
+        }
+        fresh.removeAll()
     }
-    func drop(_ id: Int) { live[id]?.removeFromSuperview(); live[id] = nil; art[id] = nil; place[id] = nil; rides[id] = nil; watch[id] = nil }
+    func drop(_ id: Int) {
+        if let v = live[id] { // the page's own control is back under it already
+            v.isUserInteractionEnabled = false
+            UIView.animate(withDuration: 0.14, delay: 0.03, options: .beginFromCurrentState, animations: { v.alpha = 0 }) { _ in v.removeFromSuperview() }
+        }
+        live[id] = nil; fresh.remove(id); art[id] = nil; place[id] = nil; rides[id] = nil; watch[id] = nil
+    }
 
     // The page scrolls in WebKit's own scroll view: the control moves in the same frame, and fades as it goes under the header like the page does
     func follow(_ id: Int) {
@@ -220,16 +324,13 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
         if two {
             let sw = Switch(effect: UIGlassEffect(style: .regular))
             sw.cornerConfiguration = .capsule()
-            sw.seg.selectedSegmentTintColor = UIColor(red: 0, green: 104 / 255, blue: 120 / 255, alpha: 1)
-            sw.seg.frame = sw.contentView.bounds
-            sw.seg.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            sw.seg.addAction(UIAction { [weak self, weak sw] _ in if let sw { self?.tap(id, sw.seg.selectedSegmentIndex) } }, for: .valueChanged)
-            sw.contentView.addSubview(sw.seg)
+            sw.picked = { [weak self] i in self?.tap(id, i) }
             v = sw
         } else {
             v = UIButton(configuration: .glass(), primaryAction: UIAction { [weak self] _ in self?.tap(id) })
         }
         live[id] = v
+        fresh.insert(id)
         addSubview(v)
         return v
     }

@@ -6,6 +6,7 @@
 <script>/* installed app (Capacitor) or ?app=1: full screen, no review bar */ if (window.Capacitor?.isNativePlatform?.() || /[?&]app=1/.test(location.search)) { document.documentElement.classList.add('app'); document.querySelector('meta[name=viewport]').content += ', maximum-scale=1, user-scalable=no'; /* an app never zooms */ }</script>
 <title>Saba Wallet — App prototype</title>
 <meta name="claude:search" content="Clickable prototype of the Saba Wallet mobile app in Arabic, shown in a phone frame. You sign in with a sample wallet number and PIN, then browse the home screen, balance cards, services, transfers with receipts, Saba Pay, history, notifications, support chat and settings in light or dark mode. Sample data only.">
+<style>html.app { background: #006878; } /* teal from the first moment, like the phone's own opening screen */</style>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
