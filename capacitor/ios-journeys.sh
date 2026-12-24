@@ -14,8 +14,6 @@ rm -rf /tmp/page.txt /tmp/shots; mkdir -p /tmp/shots; node tell.cjs & TELL=$!
 # a small reporter in the page: where things are and what moved (asking iOS for the page's text took 40 s each time, 24-12). The three dots at the edge open a page without looking for it
 cat > probe.html <<'HTML'
 <script>
-(() => { const n = +(localStorage.getItem('jn') || 0); localStorage.setItem('jn', n + 1); const set = { 'sw-tour': 1, 'sw-asked': 1, 'sw-ntf-asked': 1, 'sw-seen': 1, 'sw-user': '77123412', 'sw-phone': '77 12 34 12', 'sw-lang': 'ar', 'sw-theme': n % 2 ? 'dark' : 'light' };
-  for (const k in set) localStorage.setItem(k, set[k]); })();
 addEventListener('load', () => {
   let shift = 0, toggles = 0; const see = () => { shift = Math.max(shift, Math.abs(scrollY), Math.abs(visualViewport.offsetTop)); }; addEventListener('scroll', see); visualViewport.addEventListener('scroll', see);
   new MutationObserver(l => l.forEach(m => { if (/\bng\b/.test(m.oldValue || '') !== m.target.classList.contains('ng')) toggles++; })).observe(device, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
@@ -29,6 +27,14 @@ addEventListener('load', () => {
 </script>
 HTML
 cat probe.html >> "$PAGE"
+# who the customer is must be known before the app's own code reads it: the first run waited on the welcome pages (24-12)
+cat > first.html <<'HTML'
+<script>
+(() => { const n = +(localStorage.getItem('jn') || 0); localStorage.setItem('jn', n + 1); const set = { 'sw-tour': 1, 'sw-asked': 1, 'sw-ntf-asked': 1, 'sw-seen': 1, 'sw-user': '77123412', 'sw-phone': '77 12 34 12', 'sw-lang': 'ar', 'sw-theme': n % 2 ? 'dark' : 'light' };
+  for (const k in set) localStorage.setItem(k, set[k]); })();
+</script>
+HTML
+node -e "const fs = require('fs'), f = '$PAGE', t = fs.readFileSync(f, 'utf8'); if (!t.includes('<head>')) process.exit(1); fs.writeFileSync(f, t.replace('<head>', () => '<head>' + fs.readFileSync('first.html', 'utf8')))" || { echo "::error title=journeys::the page has no head"; exit 1; }
 
 cat > ios/App/Journeys/Journeys.swift <<'SWIFT'
 import XCTest
