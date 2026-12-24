@@ -4,7 +4,7 @@
 export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer
 PAGE=ios/App/App/public/index.html
 PLIST=ios/App/App/Info.plist
-cp "$PAGE" page.keep; cp "$PLIST" plist.keep; rm -rf journeys; mkdir -p journeys ios/App/Journeys
+cp "$PAGE" page.keep; cp "$PLIST" plist.keep; mkdir -p journeys ios/App/Journeys
 plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$PLIST" # this test only: the page tells the test where things are, over the computer's own address
 cat > tell.cjs <<'JS'
 const fs = require('fs'); require('http').createServer((q, s) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', () => { if (b) { fs.writeFileSync('/tmp/page.new', b); fs.renameSync('/tmp/page.new', '/tmp/page.txt'); } s.end(); }); }).listen(8899, '127.0.0.1');
@@ -20,9 +20,9 @@ addEventListener('load', () => {
   let touch = '-', kbs = '-', wrong = '-'; addEventListener('pointerdown', e => { touch = [Math.round(e.clientX), Math.round(e.clientY), e.target.id || String(e.target.className?.baseVal ?? e.target.className).split(' ')[0] || e.target.localName].join(); }, true); addEventListener('error', e => { wrong = String(e.message).replace(/\s+/g, '_').slice(0, 90); });
   const was = window.kbInset; window.kbInset = v => { kbs = v; was(v); };
   const dot = (y, f) => { const b = document.body.appendChild(document.createElement('i')); b.style.cssText = `position:fixed;left:0;top:${y}px;width:14px;height:14px;z-index:99`; b.addEventListener('click', f); };
-  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; });
+  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; }); dot(560, () => go('onboarding'));
   const at = e => { if (!e || !e.getClientRects().length) return '0,0,0,0'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }, q = s => current.querySelector(s);
-  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
+  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'lang=' + getLang(), 'slider=' + at(q('#obLang')), 'in=' + at(q('#obIn')), 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
 });
 </script>
 HTML
@@ -95,6 +95,13 @@ final class Journeys: XCTestCase {
         app.launch()
         check(until(90) { page()["at"] == "signin" }, "the app opens", String(format: "%.1f s", Date().timeIntervalSince(t)))
         rest(1); check(page()["theme"] == name, "theme", page()["theme"] ?? "-")
+
+        // the front door of 5.5: Apple's glass under the finger
+        spot(7, 567).tap(); check(until(10) { page()["at"] == "onboarding" }, "the front door"); rest(1.4)
+        let l = box("slider"); check(l.width > 100, "its glass is up")
+        spot(l.minX + l.width / 2, l.midY).tap(); check(until(6) { page()["lang"] == "fr" }, "the language slider: a tap"); rest(1)
+        spot(l.minX + l.width / 2, l.midY).press(forDuration: 0.1, thenDragTo: spot(l.minX + l.width * 0.17, l.midY), withVelocity: .slow, thenHoldForDuration: 0.3); check(until(6) { page()["lang"] == "ar" }, "the language slider: a drag"); rest(1)
+        tap("in"); check(until(10) { page()["at"] == "signin" }, "the glass button opens sign in"); rest(1)
 
         mark("2-login")
         tap("pin"); check(until(20) { keys }, "keyboard on sign in"); rest(1)

@@ -1,4 +1,4 @@
-# Unsigned iOS build of Prototype-v5 (capacitor/www). Sign and install with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
+# Unsigned iOS build of Prototype-v5.5 (capacitor/www). Sign and install with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
 name: Build iOS (unsigned)
 on:
   workflow_dispatch:
@@ -17,6 +17,7 @@ jobs:
       - run: npx cap add ios
       - run: sh ios-glass.sh # Apple's Liquid Glass
       - run: npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#006878' --splashBackgroundColorDark '#006878'
+      - run: sh app-icon.sh ios # Liquid Glass: light, dark, clear and tinted
       - run: npx cap sync ios # CocoaPods: the Capacitor module lives in the workspace, not the bare project
       - name: Build (no code signing)
         run: |
@@ -26,6 +27,7 @@ jobs:
           zip -qr saba-wallet-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: 'saba-wallet-ios-${{ matrix.mac }}', path: capacitor/saba-wallet-unsigned.ipa }
+      - run: mkdir -p journeys && cp icon-looks/*.png journeys/ 2> /dev/null || true
       - name: Five journeys with real touches, on video
         timeout-minutes: 25
         run: sh ios-journeys.sh

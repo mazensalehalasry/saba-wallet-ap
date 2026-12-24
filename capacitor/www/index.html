@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* installed app (Capacitor) or ?app=1: full screen, no review bar */ if (window.Capacitor?.isNativePlatform?.() || /[?&]app=1/.test(location.search)) { document.documentElement.classList.add('app'); document.querySelector('meta[name=viewport]').content += ', maximum-scale=1, user-scalable=no'; /* an app never zooms */ }</script>
-<title>Saba Wallet — App prototype</title>
+<title>Saba Wallet 5.5 — App prototype</title>
 <meta name="claude:search" content="Clickable prototype of the Saba Wallet mobile app in Arabic, shown in a phone frame. You sign in with a sample wallet number and PIN, then browse the home screen, balance cards, services, transfers with receipts, Saba Pay, history, notifications, support chat and settings in light or dark mode. Sample data only.">
 <style>html.app { background: #006878; } /* teal from the first moment, like the phone's own opening screen */</style>
 <link rel="stylesheet" href="styles.css">
@@ -40,6 +40,7 @@
   <section class="screen splash" data-screen="splash" data-name="Splash">
     <!-- bills from the logo (assets/logos/bills-white.svg, the logo's own paths) play first, then settle onto the logo (user 22-12) -->
     <div class="splash-mark" dir="ltr"><img class="splash-logo" src="assets/logos/portrait-white-nobg.svg" alt="Saba Wallet"><span class="splash-bills"><svg class="bills" viewBox="0 0 11.18 6.38" aria-hidden="true" focusable="false"><polygon class="b-back1" points="2.57 1.01 1.03 .72 0 6.38 .42 6.38 2.57 1.01"/><polygon class="b-back2" points="5.03 .81 3.34 .12 .84 6.38 1.38 6.38 5.03 .81"/><path class="b-front" d="M5.87,1.97c.12.08.26.11.4.11.27,0,.51-.14.66-.33l2.3,1.51c-.06.11-.11.25-.11.4,0,.27.14.5.34.66l-1.36,2.06h1.14l1.94-2.97L6.01,0,1.83,6.38h1.14L5.87,1.97Z"/><path class="b-coin" d="M5.75,5.16c-.68,0-1.22.54-1.23,1.22h2.44C6.96,5.7,6.42,5.16,5.75,5.16"/></svg></span></div>
+    <p class="demo-tag" data-raw aria-label="Demo">DEMO</p>
     <img class="splash-bank" src="assets/logos/bank-landscape-white.svg#svgView(viewBox(8,387,1064,306))" alt="Saba African Bank">
   </section>
 
@@ -47,7 +48,7 @@
   <!-- 2. Onboarding -->
   <section class="screen onboarding" data-screen="onboarding" data-name="Onboarding 1–3">
     <span class="orb orb-teal" aria-hidden="true"></span><span class="orb orb-gold" aria-hidden="true"></span>
-    <button class="link skip" type="button" data-go="signin">تخطي</button>
+    <div class="lang-seg" id="obLang" role="tablist" aria-label="اللغة" dir="ltr" data-raw><i aria-hidden="true"></i><button type="button" role="tab" data-obl="ar" aria-selected="true" aria-label="العربية"><span lang="ar">ع</span></button><button type="button" role="tab" data-obl="fr" aria-selected="false" aria-label="Français"><span>FR</span></button><button type="button" role="tab" data-obl="en" aria-selected="false" aria-label="English"><span>EN</span></button></div>
     <div class="ob-track" id="obTrack">
       <article class="ob-slide">
         <div class="ob-art"><img src="assets/onboarding/ob1.svg" alt=""></div>
@@ -67,7 +68,7 @@
     </div>
     <div class="ob-footer">
       <div class="dots" id="obDots" role="tablist" aria-label="مراحل التعريف"><span class="on"></span><span></span><span></span></div>
-      <button class="btn primary" id="obNext" type="button">التالي</button>
+      <div class="ob-go"><button class="btn primary" id="obOpen" type="button"><span>افتح محفظة</span></button><button class="btn secondary" id="obIn" type="button"><span>دخول</span></button></div>
     </div>
   </section>
 
@@ -77,6 +78,7 @@
     <div class="a-body">
       <div class="lg-head">
         <img class="lg-logo logo-color" src="assets/logos/emblem-color.svg" alt="Saba Wallet"><img class="lg-logo logo-white" src="assets/logos/emblem-white.svg" alt="Saba Wallet">
+        <p class="demo-tag" data-raw aria-label="Demo">DEMO</p>
         <h1 class="a-h" id="signinTitle">مرحباً بك</h1>
         <p class="a-p" id="signinSub">سجّل الدخول إلى محفظتك</p>
       </div>
@@ -86,6 +88,7 @@
           <span class="lg-in"><input id="phone" dir="ltr" inputmode="numeric" autocomplete="tel-national" maxlength="11" placeholder=" " aria-describedby="phoneHelp"><label for="phone">رقم الهاتف</label></span>
         </div>
         <p class="helper" id="phoneHelp">8 أرقام تبدأ بـ 77.</p>
+        <div class="lg-soon"><svg class="i"><use href="assets/icons.svg#id-card"/></svg><span><b>خلّ هويتك قريبة</b><small>ستصوّرها بعد قليل من الأمام ومن الخلف، ثم سيلفي معها.</small></span></div>
         <div class="a-phone lg-pin" id="loginPinBox">
           <svg class="i"><use href="assets/icons.svg#lock"/></svg>
           <span class="lg-in"><input id="loginPin" dir="ltr" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" placeholder=" " aria-describedby="loginPinErr"><label for="loginPin">الرمز السري</label></span>
@@ -98,7 +101,8 @@
     </div>
     <footer class="a-foot">
       <p class="a-switch"><span id="switchTxt">ليس لديك حساب؟</span> <button class="link" type="button" id="switchMode">افتح حساباً</button></p>
-      <div class="lg-help"><button type="button" id="loginPlaces" aria-label="الفروع والصرافات"><svg class="i"><use href="assets/icons.svg#map-pin"/></svg></button><button type="button" id="loginStop" aria-label="إيقاف المحفظة"><svg class="i"><use href="assets/icons.svg#lock"/></svg></button><a href="tel:6666" id="loginCall" aria-label="اتصل بالدعم"><svg class="i"><use href="assets/icons.svg#phone"/></svg></a></div>
+      <div class="lg-care"><div class="lg-help"><button type="button" id="loginPlaces" aria-label="الفروع والصرافات"><svg class="i"><use href="assets/icons.svg#map-pin"/></svg></button><button type="button" id="loginStop" aria-label="إيقاف المحفظة"><svg class="i"><use href="assets/icons.svg#warning"/></svg></button><a href="tel:6666" id="loginCall" aria-label="اتصل بالدعم"><svg class="i"><use href="assets/icons.svg#phone"/></svg></a></div>
+      <div class="lg-names" aria-hidden="true"><button type="button" tabindex="-1" data-as="loginPlaces">الفروع</button><button type="button" tabindex="-1" data-as="loginStop">أوقف محفظتي</button><button type="button" tabindex="-1" data-as="loginCall">اتصل بنا</button></div></div>
       <p class="fine">بالمتابعة، أنت توافق على <a href="#" data-legal="شروط الاستخدام">الشروط</a> و<a href="#" data-legal="سياسة الخصوصية">الخصوصية</a>.</p>
     </footer>
   </section>
@@ -109,9 +113,9 @@
     <div class="a-body">
       <h1 class="a-h">رمز التأكيد</h1>
       <p class="a-p">أدخل الرمز المرسل إلى <b id="otpPhone" dir="ltr">+253 77 •• •• 12</b></p>
+      <button class="link sm otp-ch" type="button" id="otpChange">تغيير الرقم</button>
       <div class="otp" id="otpBoxes" aria-label="الرمز" dir="ltr"><span></span><span></span><span></span><span></span><span></span><span></span><input id="otpIn" inputmode="numeric" autocomplete="one-time-code" aria-label="رمز التأكيد"></div>
       <p class="msg error" id="otpErr" role="alert" hidden><svg class="i"><use href="assets/icons.svg#error"/></svg><span></span></p>
-      <button class="link sm otp-ch" type="button" id="otpChange">تغيير الرقم</button>
       <p class="helper" id="otpTimer">إعادة الإرسال بعد 0:45</p>
     </div>
     <footer class="a-foot"><div class="keypad" data-target="otp"></div></footer>

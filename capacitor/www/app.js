@@ -63,9 +63,18 @@ function setSlide(i) {
   slide = i;
   $('#obTrack').style.transform = `translateX(${dirX() * -100 * i}%)`;
   $$('#obDots span').forEach((d, k) => d.classList.toggle('on', k === i));
-  $('#obNext').textContent = i === 2 ? 'ابدأ الآن' : 'التالي';
 }
-$('#obNext').addEventListener('click', () => slide < 2 ? setSlide(slide + 1) : go('signin'));
+// one front door (5.5, user 24-12): language, open a wallet, sign in. The three pictures are there to look at, not to pass
+$('#obOpen').addEventListener('click', () => { setMode('signup'); go('signin'); }); $('#obIn').addEventListener('click', () => { setMode('login'); go('signin'); });
+// the pictures go by themselves (user 24-12): the long dot fills in 3 s and its end brings the next one. A finger held anywhere but the buttons stops it, and it goes on from there when lifted; no motion for those who turned motion off
+$('#obDots').addEventListener('animationend', e => { if (e.animationName !== 'dotFill' || current !== screens.onboarding) return; if (slide < 2) return setSlide(slide + 1);
+  const t = $('#obTrack'); t.animate([{ opacity: 1 }, { opacity: 0 }], 200).onfinish = () => { t.style.transition = 'none'; setSlide(0); void t.offsetWidth; t.style.transition = ''; t.animate([{ opacity: 0 }, { opacity: 1 }], 260); }; }); // from the last to the first: a soft change, not a run backwards
+screens.onboarding.addEventListener('pointerdown', e => { if (!e.target.closest('button')) screens.onboarding.classList.add('hold'); }); screens.onboarding.addEventListener('contextmenu', e => e.preventDefault()); // no phone menu on a long press
+ ['pointerup', 'pointercancel'].forEach(n => addEventListener(n, () => screens.onboarding.classList.remove('hold')));
+const obLang = () => { const l = window.getLang?.() || 'ar', b = $$('#obLang button'); b.forEach((x, i) => { const on = x.dataset.obl === l; x.setAttribute('aria-selected', on); if (on) $('#obLang').style.setProperty('--i', i); }); };
+$('#obLang').addEventListener('click', e => { const b = e.target.closest('[data-obl]'); if (b) { setLang(b.dataset.obl); setSlide(slide); } });
+new MutationObserver(obLang).observe($('#device'), { attributes: true, attributeFilter: ['lang'] }); obLang();
+$('.lg-names').addEventListener('click', e => { const b = e.target.closest('[data-as]'); if (b) $('#' + b.dataset.as).click(); });
 (() => { // swipe between slides
   let x0 = null;
   const t = $('#obTrack');
@@ -141,14 +150,11 @@ function askQuick(then) {
   flow.quick = {};
   sheet(`
   <div class="sheet-ic">${icon(BIO.icon)}</div>
-  <h2 id="sheetTitle">فعّل الدخول السريع</h2>
-  <p>اختر كيف تدخل إلى محفظتك في المرات القادمة.</p>
-  <div class="rows q-rows"><label class="row">${icon(BIO.icon)}<span>${BIO.login}</span><input type="checkbox" class="switch" id="qBio" checked></label>
-  <label class="row">${icon('key')}<span>الدخول بالرمز السري فقط</span><input type="checkbox" class="switch" id="qPin" checked></label></div>
-  <button class="btn primary" type="button" data-sheet="quick">تفعيل</button>
-  <button class="btn ghost" type="button" data-sheet="close">ليس الآن</button>
+  <h2 id="sheetTitle">تدخل بلمسة المرة القادمة؟</h2>
+  <p>رمزك السري يبقى يعمل دائماً.</p>
+  <button class="btn primary" type="button" data-sheet="quick">${BIO.on}</button>
+  <button class="btn ghost" type="button" data-sheet="close">لاحقاً</button>
   <p class="fine">يمكنك تغيير ذلك لاحقاً من حسابي.</p>`);
-  $('.q-rows').addEventListener('change', () => { $('[data-sheet="quick"]').disabled = !$('#qBio').checked && !$('#qPin').checked; });
   flow.after = then; // runs when the sheet closes, whatever the answer
 }
 function signinReturning() { setMode('login'); go(quick.on('pin') ? 'unlock' : 'signin'); } // the PIN pad only if the customer turned it on
@@ -164,7 +170,7 @@ function setMode(mode) {
   phone.dispatchEvent(new Event('input'));
 }
 $('#switchMode').addEventListener('click', () => { setMode(flow.mode === 'signup' ? 'login' : 'signup'); if (flow.mode === 'signup') phone.focus(); });
-$('#signinBack').addEventListener('click', () => setMode('login')); // only shown while opening an account
+$('#signinBack').addEventListener('click', () => { setMode('login'); go('onboarding'); }); // the front door
 
 const phone = $('#phone'), loginPin = $('#loginPin');
 function pinErr(t) { $('#loginPinErr').innerHTML = t; $('#loginPinErr').hidden = !t; $('#loginPinBox').classList.toggle('invalid', !!t); }
@@ -224,12 +230,8 @@ var tour = {
   i: 0,
   steps: [
     ['#stack', 'حسابك ورصيدك', 'اضغط على العين لإظهار رصيدك أو إخفائه، واسحب البطاقة للأعلى للتبديل بين الفرنك والدولار.'],
-    ['#quick', 'الوصول السريع', 'أضف هنا ثلاث خدمات تستخدمها كثيراً، وافتحها بضغطة واحدة.'],
     ['.tabbar .scan', 'سبأ باي', 'ادفع للتجار بمسح رمز QR أو بكتابة رمز الكاشير.'],
-    ['.tabbar [data-go="services"]', 'كل الخدمات', 'التحويل والسحب النقدي وتغذية المحفظة، وكل خدمات سبأ في مكان واحد.'],
-    ['.tabbar [data-go="places"]', 'الفروع والصرافات', 'اعرف أقرب فرع أو صراف آلي لك على الخريطة.'],
-    ['.tabbar [data-go="stats"]', 'الإحصائيات والتقارير', 'شاهد أين تصرف أموالك خلال الشهر وآخر 6 أشهر.'],
-    ['.home-top .head-end', 'الإشعارات والمساعدة', 'تابع إشعارات حسابك من الجرس، وراسلنا من زر المحادثة عند الحاجة.']],
+    ['.tabbar [data-go="services"]', 'كل الخدمات', 'التحويل والسحب النقدي وتغذية المحفظة، وكل خدمات سبأ في مكان واحد.']],
   start() {
     if (current !== screens.home || !$('#sheetWrap').hidden) return;
     localStorage.setItem('sw-tour', '1'); this.i = 0; $('#homeScroll').scrollTop = 0;
@@ -272,8 +274,7 @@ $('#sheetWrap').addEventListener('click', e => {
   if (e.target.id === 'sheetWrap') return closeSheet();
   const a = e.target.closest('[data-sheet]')?.dataset.sheet; if (!a) return;
   if (a === 'quick') { // the PIN was typed a moment ago; biometrics must be proved first. Cancelled: only the PIN turns on
-    const bio = $('#qBio').checked; flow.quick = { bio: false, pin: $('#qPin').checked };
-    return bio ? bioAsk(() => { flow.quick.bio = true; }) : closeSheet();
+    flow.quick = { bio: false, pin: false }; return bioAsk(() => { flow.quick.bio = true; });
   }
   closeSheet();
   if (a === 'forgot') go('forgot');
@@ -1653,7 +1654,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
 (() => {
   const native = window.webkit?.messageHandlers?.sabaGlass; if (!native) return;
   const drawn = new WeakMap(); // the pictures of a control, by its look: coming back to a page needs no new drawing
-  const SEL = '.glass-actions button, button.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg';
+  const SEL = '.glass-actions button, button.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg, .lang-seg, .ob-go .btn';
   const live = new Map(), ids = new WeakMap(), els = [], files = new Map(); let sent = '', queued = 0, art = null, lost = false;
   const load = src => { if (!files.has(src)) { if (files.size > 60) files.clear(); const i = new Image(); i.src = src; files.set(src, i.decode().then(() => i)); } return files.get(src); };
   const scroller = e => { for (let a = e, stuck = false; a && a !== device; a = a.parentElement) { const s = getComputedStyle(a); if (stuck ||= /sticky|fixed/.test(s.position)) return null; if (a !== e && /auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 2) return a; } return null; };
@@ -1687,7 +1688,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   const look = e => [e, ...e.querySelectorAll('*')].map(n => { const s = getComputedStyle(n); return s.color + s.backgroundImage.slice(-60); }).join() + e.innerHTML + e.offsetWidth;
   const draw = async e => { // one picture, or one for each side of a switch
     art ||= new DOMParser().parseFromString(await (await fetch('assets/icons.svg')).text(), 'image/svg+xml');
-    const parts = e.matches('.pl-seg') ? $$('button', e) : null;
+    const parts = e.matches('.pl-seg, .lang-seg') ? $$('button', e) : null;
     const seg = parts?.map(b => b.getAttribute('aria-selected')), still = parts && [e, ...e.querySelectorAll('*')]; if (still) still.forEach(n => { n.style.transition = 'none'; });
     const as = on => { parts.forEach(b => b.setAttribute('aria-selected', on)); return parts.map(b => { const k = [...b.children], a = k.map(x => x.getBoundingClientRect()), x = Math.min(...a.map(r => r.left)) - 1, w = Math.max(...a.map(r => r.right)) + 1 - x, r = b.getBoundingClientRect(); return paint(k, new DOMRect(x, r.y, w, r.height)); }); }; // paint() reads all its colours at once, before it waits
     const both = parts && [...as(false), ...as(true)]; if (parts) { parts.forEach((b, i) => b.setAttribute('aria-selected', seg[i])); void e.offsetWidth; still.forEach(n => { n.style.transition = ''; }); }
@@ -1708,7 +1709,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
         if (old.has(key)) use(old.get(key)); else draw(e).then(img => { if (old.size > 12) old.clear(); old.set(key, img); use(img); sync(); }, () => {}); }
       if (!s.img) continue;
       if (!ids.has(e)) ids.set(e, els.push(e) - 1);
-      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, at: e.matches('.pl-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
+      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
       if (!s.on) s.on = now; else if (now - s.on > 280) e.classList.add('ng'); // Apple's is whole before ours goes
     }
     const msg = JSON.stringify(items); if (msg !== sent) { sent = msg; native.postMessage(items); }
