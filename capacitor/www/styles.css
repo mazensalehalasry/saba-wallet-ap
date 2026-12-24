@@ -743,8 +743,7 @@ svg.i { width: 24px; height: 24px; stroke: none; fill: none; color: inherit; ove
 
 /* onboarding v2b: transparent glass icons (cut from the generated sheet), no disc; a soft teal + gold light sits behind and shows through the glass */
 .ob-art { border-radius: 0; overflow: visible; background: none !important; box-shadow: none !important; }
-.ob-art::before { content: ""; position: absolute; inset: 8%; border-radius: 50%; filter: blur(34px); opacity: .55;
-  background: radial-gradient(50% 50% at 35% 65%, var(--teal) 0%, transparent 70%), radial-gradient(45% 45% at 70% 35%, var(--gold) 0%, transparent 70%); }
+.ob-art::before { content: ""; position: absolute; inset: -38.5%; opacity: .55; background: url(assets/onboarding/glow.webp) center / 100% 100% no-repeat; } /* the blur is in the picture: worked out live, the iPhone showed it black for a moment on a slide coming back (24-12) */
 .device[data-theme="dark"] .ob-art::before { opacity: .45; }
 .ob-art img { position: relative; mix-blend-mode: normal; object-fit: contain; transition: transform .6s var(--ease-out); will-change: transform; }
 
@@ -1827,9 +1826,9 @@ html.app.dev-on .statusbar > * { visibility: visible; }
 #device.nt .tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; margin-inline-end: 72px; }
 #device.nt .tabbar .scan { position: absolute; inset-inline-end: -72px; top: 0; width: 62px !important; height: 62px !important; border-radius: 31px !important; }
 /* iPhone app: Apple's own control fades in over ours (app.js, SabaGlass), so ours is plain. Two kinds of glass taking turns was the flicker of 24-12 */
-#device.nt[data-os="ios"] :is(.pl-seg, .pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *) { -apple-visual-effect: none !important; background: rgba(255,255,255,.72) !important; }
-#device.nt[data-os="ios"][data-theme="dark"] :is(.pl-seg, .pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .bar .back, .svc-head .back, .form .back, .lg .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *), #device.nt[data-os="ios"] :is(.home-hero, .home-top, .scan-screen) :is(.profile-pill, .glass-actions button, .icon-btn, .back, .scan-tools button) { background: rgba(255,255,255,.12) !important; }
-#device.nt[data-os="ios"][data-theme="light"].hd-light .home-top :is(.profile-pill, .icon-btn) { background: rgba(255,255,255,.72) !important; }
+/* Apple's own two-way switch (user 24-12): a light thumb, the chosen name in teal */
+#device.nt .pl-seg button[aria-selected="true"], #device.nt .pl-seg button[aria-selected="true"] svg.i { color: var(--teal); --icon-accent: var(--gold); } #device.nt .pl-thumb { background: #fff; }
+#device.nt[data-theme="dark"] .pl-seg button[aria-selected="true"], #device.nt[data-theme="dark"] .pl-seg button[aria-selected="true"] svg.i { color: #fff; } #device.nt[data-theme="dark"] .pl-thumb { background: rgba(255,255,255,.22); }
 #device.nt .home-top :is(.profile-pill, .icon-btn, svg.i) { transition: none; }
 #device .ng { opacity: 0 !important; transition: none !important; -apple-visual-effect: none !important; } /* Apple's own control stands here (app.js, SabaGlass) */
 #device.nt .tabbar.tb-plan { visibility: hidden; -apple-visual-effect: none !important; } /* WebKit keeps drawing the glass of a hidden element */
@@ -1952,7 +1951,7 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 .device[data-os="ios"] :is(.lang-seg, .ob-go .btn.secondary) { background: rgba(255,255,255,.34); -webkit-backdrop-filter: blur(16px) saturate(1.8); backdrop-filter: blur(16px) saturate(1.8); box-shadow: inset 1.2px 1.2px 0 rgba(255,255,255,.95), inset -1px -1px 0 rgba(0,52,60,.08), inset 0 0 12px rgba(255,255,255,.35), 0 8px 20px -12px rgba(0,40,48,.32); }
 .device[data-os="ios"][data-theme="dark"] :is(.lang-seg, .ob-go .btn.secondary) { background: rgba(255,255,255,.09); box-shadow: inset 1px 1px 0 rgba(255,255,255,.26), inset -1px -1px 0 rgba(255,255,255,.07), 0 8px 20px -12px rgba(0,0,0,.6); }
 .device[data-os="ios"] :is(.lang-seg > i, .ob-go .btn.primary) { background: rgba(0,104,120,.94); box-shadow: inset 1px 1px 0 rgba(255,255,255,.4), inset 0 0 10px rgba(255,255,255,.14), 0 6px 16px -8px rgba(0,52,60,.45); }
-#device.nt[data-os="ios"] :is(.lang-seg, .ob-go .btn.secondary) { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,255,255,.72) !important; } #device.nt[data-os="ios"][data-theme="dark"] :is(.lang-seg, .ob-go .btn.secondary) { background: rgba(255,255,255,.12) !important; }
+#device.nt[data-os="ios"] :is(.lang-seg, .ob-go .btn.secondary) { -apple-visual-effect: -apple-system-glass-material; color-scheme: light; -webkit-backdrop-filter: none; backdrop-filter: none; background: none !important; box-shadow: none !important; } #device.nt[data-os="ios"][data-theme="dark"] :is(.lang-seg, .ob-go .btn.secondary) { color-scheme: dark; }
 /* Android: solid and clear */
 .device[data-os="android"] :is(.lang-seg, .ob-go .btn.secondary) { background: var(--bg-surface); box-shadow: 0 0 0 1px var(--border), 0 2px 8px -3px rgba(0,40,48,.18); } .device[data-os="android"] .ob-go .btn.secondary { font-weight: 600; }
 @media (max-height: 700px) { .device .onboarding { padding-top: 48px; } .onboarding .ob-art { width: 180px; height: 180px; margin-bottom: 14px; } .device .onboarding .ob-footer { gap: 18px; } .device .onboarding .ob-go .btn { height: 52px; } }
@@ -2029,3 +2028,15 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 .idp + .f-err { scroll-margin-bottom: 24px; }
 /* the two status words a little darker in the light theme (Mazen, 24-12): 4.5 or more; icon and ground as they were */
 .device[data-theme="light"] .kyc-chip.redo { color: color-mix(in srgb, var(--warn) 88%, #000); } .device[data-theme="light"] .kyc-chip.ok { color: color-mix(in srgb, var(--success) 86%, #000); }
+
+/* a QR button beside the number on each card, and the shop's name under its code (user 24-12) */
+.card-id { display: flex; align-items: center; gap: 8px; margin-top: 2px; } .card-id .card-num { margin: 0 !important; }
+.card-qr { position: relative; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.14); color: #fff; flex: none; }
+.card-qr::after { content: ""; position: absolute; inset: -7px; } .card-qr svg.i { width: 18px; height: 18px; --icon-accent: #F1AF3B; } .card-qr:active { background: rgba(255,255,255,.26); }
+.card.back .card-qr { pointer-events: none; }
+.qr-seg { margin-top: 14px; } .qr-box { width: max-content; margin: 16px auto 0; padding: 10px; border-radius: 20px; background: #fff; border: 1px solid var(--border); } .qr-box img { display: block; }
+.sheet .qr-num { margin-top: 12px; text-align: center; color: var(--text); font-weight: 600; }
+.shop { display: flex; align-items: center; gap: 10px; min-height: 52px; margin-top: 8px; padding: 8px 14px; border-radius: 16px; background: var(--bg-brand-subtle); color: var(--text); font-size: calc(15px * var(--fs, 1)); scroll-margin-bottom: 24px; }
+.shop span { flex: 1; min-width: 0; } .shop small { display: block; font-size: calc(13px * var(--fs, 1)); color: var(--text-2); } .shop b { font-weight: 600; overflow-wrap: anywhere; } .shop svg.i { width: 22px; height: 22px; flex: none; color: var(--text-brand); --icon-accent: var(--gold); }
+.shop.ok svg.i:last-child { color: var(--success); --icon-accent: var(--success); } .shop.no svg.i { color: var(--warn); }
+.shop.wait i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--text-brand); animation: spin .7s linear infinite; }

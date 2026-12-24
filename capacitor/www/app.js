@@ -68,7 +68,9 @@ function setSlide(i) {
 $('#obOpen').addEventListener('click', () => { setMode('signup'); go('signin'); }); $('#obIn').addEventListener('click', () => { setMode('login'); go('signin'); });
 // the pictures go by themselves (user 24-12): the long dot fills in 3 s and its end brings the next one. A finger held anywhere but the buttons stops it, and it goes on from there when lifted; no motion for those who turned motion off
 $('#obDots').addEventListener('animationend', e => { if (e.animationName !== 'dotFill' || current !== screens.onboarding) return; if (slide < 2) return setSlide(slide + 1);
-  const t = $('#obTrack'); t.animate([{ opacity: 1 }, { opacity: 0 }], 200).onfinish = () => { t.style.transition = 'none'; setSlide(0); void t.offsetWidth; t.style.transition = ''; t.animate([{ opacity: 0 }, { opacity: 1 }], 260); }; }); // from the last to the first: a soft change, not a run backwards
+  setSlide(0); $('#obTrack').style.transform = `translateX(${dirX() * -300}%)`; clearTimeout(obLap); obLap = setTimeout(obHome, 480); }); // from the last on to a copy of the first (24-12: a fade left the screen empty for a moment)
+let obLap = 0; const obCopy = $('.ob-slide').cloneNode(true); obCopy.setAttribute('aria-hidden', 'true'); $('#obTrack').append(obCopy);
+const obHome = () => { if (!obLap) return; clearTimeout(obLap); obLap = 0; const t = $('#obTrack'); t.style.transition = 'none'; setSlide(slide); void t.offsetWidth; t.style.transition = ''; }; // then to the first itself, which looks the same
 screens.onboarding.addEventListener('pointerdown', e => { if (!e.target.closest('button')) screens.onboarding.classList.add('hold'); }); screens.onboarding.addEventListener('contextmenu', e => e.preventDefault()); // no phone menu on a long press
  ['pointerup', 'pointercancel'].forEach(n => addEventListener(n, () => screens.onboarding.classList.remove('hold')));
 const obLang = () => { const l = window.getLang?.() || 'ar', b = $$('#obLang button'); b.forEach((x, i) => { const on = x.dataset.obl === l; x.setAttribute('aria-selected', on); if (on) $('#obLang').style.setProperty('--i', i); }); };
@@ -80,7 +82,7 @@ $('.lg-names').addEventListener('click', e => { const b = e.target.closest('[dat
   const t = $('#obTrack');
   const arts = $$('.ob-art img');
   const tilt = (dx, dy = 0) => arts.forEach(a => a.style.transform = `translate(${dx * .12}px, ${dy}px) rotate(${dx * .03}deg)`); // glass drifts a little against the finger
-  t.addEventListener('pointerdown', e => { x0 = e.clientX; arts.forEach(a => a.style.transition = 'none'); });
+  t.addEventListener('pointerdown', e => { obHome(); x0 = e.clientX; arts.forEach(a => a.style.transition = 'none'); });
   t.addEventListener('pointermove', e => { if (x0 !== null) tilt(Math.max(-120, Math.min(120, e.clientX - x0))); });
   const settle = () => { arts.forEach(a => a.style.transition = ''); tilt(0); };
   t.addEventListener('pointercancel', () => { x0 = null; settle(); });
@@ -476,7 +478,7 @@ const stack = (() => {
     setTimeout(() => front.classList.add('back'), D * .37); // its text fades as it goes under
     a.onfinish = () => { pose(front, backY, S, 0.6, 1, 0); a.cancel(); cards = [...cards.slice(1), front]; layout(false); busy = false; };
   }
-  el.addEventListener('pointerdown', e => { if (busy || e.target.closest('.eye')) return; drag = { y0: e.clientY, t0: performance.now(), dy: 0 }; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointerdown', e => { if (busy || e.target.closest('.eye, .card-qr')) return; drag = { y0: e.clientY, t0: performance.now(), dy: 0 }; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => { if (!drag) return; let dy = e.clientY - drag.y0; if (dy > 6) drag.down = true; if (dy > 0) dy = 0; /* down belongs to the page: pull to refresh */ drag.dy = dy; follow(Math.min(1, Math.max(0, -dy / H)), dy); });
   el.addEventListener('pointerup', e => {
     if (!drag) return; const { dy, t0, down } = drag; drag = null; if (down) return layout(true); // a pull is not a tap
@@ -843,7 +845,8 @@ $('#formNext').addEventListener('click', () => {
   if (net.off) return noInternet();
   if (amt && $('#fFrom') && !INTO.includes(n.form) && amt > free(cur)) return failSheet('الرصيد غير كافٍ', 'لم يُخصم أي مبلغ. اختر مبلغاً أقل، أو غذّ محفظتك أولاً.', [['الحساب', `${cur === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي'} · <bdi dir="ltr">77 •• •• 12</bdi>`], ['الرصيد المتاح', `<bdi dir="ltr">${fmt(free(cur))} ${cur}</bdi>`], ['مبلغ العملية', `<bdi dir="ltr">${fmt(amt)} ${cur}</bdi>`]]);
   if (n.form === 'wallet' && to.replace(/\D/g, '') === '77000000') return failSheet('لا توجد محفظة بهذا الرقم', 'لم يُخصم أي مبلغ. تأكد من الرقم وحاول مرة أخرى.', [['رقم المحفظة', `<bdi dir="ltr">${esc(to)}</bdi>`]]);
-  const name = PERSON_FORMS.includes(n.form) ? (n.form === 'remit' ? raw($('#f_name').value.trim()) : nameOf(to)) : (n.form === 'pay' || n.form === 'merchant' ? 'سوبرماركت النخيل' : '');
+  if (SHOP_FORMS.includes(n.form) && !shopOf(to)) return failSheet('لا يوجد متجر بهذا الرمز', 'لم يُخصم أي مبلغ. تأكد من الرمز وحاول مرة أخرى.', [[n.form === 'pay' ? 'رمز الكاشير' : 'رمز التاجر', `<bdi dir="ltr">${esc(to)}</bdi>`]]);
+  const name = PERSON_FORMS.includes(n.form) ? (n.form === 'remit' ? raw($('#f_name').value.trim()) : nameOf(to)) : (SHOP_FORMS.includes(n.form) ? shopOf(to) : '');
   const info = (INFO[n.form] || []).map(([l, k]) => [l, $('#f_' + k).value.trim()]).filter(r => r[1]).map(([l, v]) => [l, raw(v)]);
   form.sum = { title: n.t, info, card: n.form === 'airtime' ? newCard() : '', fields: $$('input, select', s).map(e => [e.id, e.value]), amt, phone: $('#f_to') ? to : '', get: $('#fGet') ? `${fmt(parseAmt($('#fGet').value))} ${cur === 'USD' ? 'DJF' : 'USD'}` : '', bank: $('#f_bankName')?.value || '', purpose: $('#f_purpose')?.value || '', memo: $('#f_memo')?.value.trim() || '', partner: form.trail.at(-2)?.t || '', service: $('#formTitle').textContent, form: n.form, amount: amt ? `${fmt(amt)} ${cur}` : '', cur, to, name, fromAcct: $('#fFrom') ? `${cur === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي'} · 77 •• •• 12` : '' };
   if (n.form === 'request') return requestSheet();
@@ -1062,7 +1065,7 @@ $('#sheetWrap').addEventListener('click', e => {
   if (e.target.closest('#rcBack')) return $('.rc-swap.sharing') ? $('.rc-swap').classList.remove('sharing', 'pdf') : closeSheet();
   const b = e.target.closest('#rcBal');
   if (b) { const on = b.getAttribute('aria-pressed') !== 'true', v = $('.rc-after b'); b.setAttribute('aria-pressed', on); v.innerHTML = on ? v.dataset.v : DOTS; $('use', b).setAttribute('href', `assets/icons.svg#${on ? 'eye' : 'eye-off'}`); return; }
-  if (e.target.closest('#rcRepeat')) { const l = form.last; flow.done = false; closeSheet(); if (l.store) return openBrand(...l.store); openForm(l.trail); for (const [id, v] of l.fields) if ($('#' + id)) $('#' + id).value = v; $('#fFrom')?.dispatchEvent(new Event('change', { bubbles: true })); toast('تم تعبئة بيانات العملية السابقة.'); }
+  if (e.target.closest('#rcRepeat')) { const l = form.last; flow.done = false; closeSheet(); if (l.store) return openBrand(...l.store); openForm(l.trail); for (const [id, v] of l.fields) if ($('#' + id)) $('#' + id).value = v; shopLine(); $('#fFrom')?.dispatchEvent(new Event('change', { bubbles: true })); toast('تم تعبئة بيانات العملية السابقة.'); }
 });
 onEnter.confirm = () => { // the PIN page confirms a payment, or proves who is there before a setting changes (flow.verify)
   const v = confirmPad.verify = flow.verify; flow.verify = null;
@@ -1116,7 +1119,15 @@ onEnter.history = () => { screens.history.scrollTop = 0; $$('.hf select').forEac
 $('#histRefresh').addEventListener('click', () => net.off ? toast('لا يوجد اتصال. السجل من آخر تحديث.') : loadList(() => toast(demo.srv === 'none' ? 'تعذر التحديث. السجل من آخر تحديث.' : 'تم تحديث السجل.')));
 
 /* profile & settings */
-$('#myQr').addEventListener('click', () => sheet(`<div class="sheet-ic big">${icon('qr-code')}</div><h2 id="sheetTitle">رمز QR الخاص بك</h2><p>شارك الرمز ليحوّل إليك الآخرون مباشرة. يظهر الرمز الحقيقي في التطبيق.</p><p class="center" dir="ltr"><b>77 •• •• 12 · DJF</b></p><button class="btn primary" type="button" data-done="تم فتح قائمة المشاركة.">مشاركة</button><button class="btn ghost" type="button" data-sheet="close">إغلاق</button>`));
+// one QR code per account: whoever scans it pays into that account. shortcut: a sample code, the real one comes from the bank's system
+const qrSheet = (cur = 'DJF') => sheet(`<h2 id="sheetTitle">رمز QR لاستلام المال</h2>
+  <div class="seg qr-seg" role="radiogroup" aria-label="الحساب">${[['DJF', 'حساب الفرنك'], ['USD', 'حساب الدولار']].map(([c, t]) => `<button type="button" role="radio" aria-checked="${c === cur}" data-qr="${c}">${t}</button>`).join('')}</div>
+  <div class="qr-box"><img src="assets/qr-${cur.toLowerCase()}.svg" alt="رمز QR" width="196" height="196"></div>
+  <p class="qr-num"><bdi dir="ltr">77 •• •• 12 · ${cur}</bdi></p><p>${cur === 'USD' ? 'يمسحه المرسل فيصل المبلغ إلى حسابك بالدولار.' : 'يمسحه المرسل فيصل المبلغ إلى حسابك بالفرنك.'}</p>
+  <button class="btn primary" type="button" data-done="تم فتح قائمة المشاركة.">${icon('share')}مشاركة الرمز</button><button class="btn ghost" type="button" data-sheet="close">إغلاق</button>`);
+$('#myQr').addEventListener('click', () => qrSheet());
+$('#stack').addEventListener('click', e => { const b = e.target.closest('.card-qr'); if (b) qrSheet(b.closest('.card').dataset.cur); });
+$('#sheet').addEventListener('click', e => { const b = e.target.closest('[data-qr]'); if (b && b.getAttribute('aria-checked') !== 'true') { qrSheet(b.dataset.qr); $(`[data-qr="${b.dataset.qr}"]`).focus({ preventScroll: true }); } });
 const changePin = () => { if (net.off) return offTell('لم يتغير رمزك السري'); flow.mode = 'change'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); };
 $('#changePin').addEventListener('click', () => pinGate('تغيير الرمز السري', changePin)); // the current PIN, then the code, then the new one twice
 $('#trustedDevice').addEventListener('click', () => sheet(`<div class="sheet-ic">${icon('device')}</div><h2 id="sheetTitle">تغيير الجهاز المعتمد</h2><p>استخدم هذه الخدمة لاعتماد هذا الجهاز للدخول إلى حسابك. بعد التأكيد يصبح هذا الجهاز هو الجهاز المعتمد الوحيد.</p>
@@ -1174,12 +1185,25 @@ $('#sheetWrap').addEventListener('click', e => {
 /* scan QR: simulated camera, finds a code after 2 s or on tap */
 const scan = { target: false, timer: null };
 const CODE = 'CSH-20418';
+/* the shop's name under its code, before paying (user 24-12). shortcut: one sample shop, a code ending in 0000 is unknown; the real name comes from the bank's system */
+const SHOP_FORMS = ['pay', 'merchant'], shopOf = code => code.replace(/[^\p{L}\d]/gu, '').length < 4 || /0000$/.test(code.trim()) ? '' : 'سوبرماركت النخيل';
+let shopT = null;
+function shopLine() {
+  if (!SHOP_FORMS.includes(form.trail?.at(-1).form)) return; clearTimeout(shopT);
+  const inp = $('#f_to'), f = inp.closest('.f'), code = inp.value; let p = $('.shop', f);
+  if (net.off || code.replace(/[^\p{L}\d]/gu, '').length < 4) return p?.remove();
+  if (!p) { f.insertAdjacentHTML('beforeend', '<div class="shop" role="status"></div>'); p = $('.shop', f); }
+  p.className = 'shop wait'; p.innerHTML = '<i></i><span>جارٍ البحث عن المتجر</span>';
+  shopT = setTimeout(() => { const name = shopOf(code); p.className = `shop ${name ? 'ok' : 'no'}`;
+    p.innerHTML = name ? `${icon('store')}<span><small>التاجر</small><b>${name}</b></span>${icon('check-circle')}` : `${icon('warning')}<span>لا يوجد متجر بهذا الرمز</span>`;
+    p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 700);
+}
 function scanFound() {
   if (current !== screens.scan) return; clearTimeout(scan.timer);
   $('#viewfinder').classList.add('found'); $('#scanHint').textContent = 'تم التعرّف على الرمز.';
   setTimeout(() => {
-    if (current !== screens.scan) return; if (scan.target) { scan.target = false; go('svcform'); $('#f_to').value = CODE; $('#f_to').closest('.f').classList.remove('err'); return; }
-    openForm(findPath(['pay'])); $('#f_to').value = CODE;
+    if (current !== screens.scan) return; if (scan.target) { scan.target = false; go('svcform'); $('#f_to').value = CODE; $('#f_to').closest('.f').classList.remove('err'); shopLine(); return; }
+    openForm(findPath(['pay'])); $('#f_to').value = CODE; shopLine();
   }, 500);
 }
 onEnter.scan = () => {
@@ -1332,11 +1356,11 @@ $('#svcFields').addEventListener('input', e => {
   const inp = e.target; if (inp.tagName !== 'INPUT') return;
   const box = inp.closest('.f-box'); if (!box) return; let x = $('.clear', box); // the exchange amounts have no box
   if (!x) { box.insertAdjacentHTML('beforeend', `<button class="clear" type="button" aria-label="مسح">${icon('close')}</button>`); x = $('.clear', box); }
-  x.hidden = !inp.value;
+  x.hidden = !inp.value; if (inp.id === 'f_to') shopLine();
   if (inp.id === 'f_to' && inp.getAttribute('inputmode') === 'numeric' && form.trail.at(-1).dial === undefined) suggest(inp); // saved wallets are local numbers
 });
 $('#svcFields').addEventListener('click', e => {
-  const x = e.target.closest('.clear'); if (x) { const inp = $('input', x.closest('.f-box')); inp.value = ''; x.hidden = true; $('.suggest')?.remove(); amtWords(); inp.focus(); return; }
+  const x = e.target.closest('.clear'); if (x) { const inp = $('input', x.closest('.f-box')); inp.value = ''; x.hidden = true; $('.suggest')?.remove(); amtWords(); if (inp.id === 'f_to') shopLine(); inp.focus(); return; }
   const s = e.target.closest('[data-sug]'); if (s) { $('#f_to').value = s.dataset.sug; $('.suggest')?.remove(); $('#f_to').closest('.f').classList.remove('err'); }
 });
 // the list closes when the customer moves on, so it never covers the next field
@@ -1630,7 +1654,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   const native = window.webkit?.messageHandlers?.sabaTabs; if (!native) return;
   device.classList.add('nt');
   const wraps = ['#sheetWrap', '#tour', '#lockWrap'].map(s => $(s)), box = (e, x = 0, y = 0) => [e.offsetLeft + x, e.offsetTop + y, e.offsetWidth, e.offsetHeight];
-  let sent = '', icons = null, tone = '', wait = 0;
+  let sent = '', icons = null, tone = '', wait = 0; const hide = () => document.hidden || device.matches('.locked, .veil');
   const draw = async () => { // the brand's two-colour icons from icons.svg, as pictures in the colours the page uses now
     const doc = new DOMParser().parseFromString(await (await fetch('assets/icons.svg')).text(), 'image/svg+xml');
     return Promise.all(Object.values(TABS).map(async s => {
@@ -1648,8 +1672,10 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     const under = wraps.some(w => !w.hidden) || !!$('.sheet-out') || device.matches('.locked, .veil, .swiping'), off = tabbar.matches('.tb-off, .kb-off'), scan = $('.scan', tabbar);
     const msg = { show: under ? 'under' : off ? 'off' : 'on', at: Object.values(TABS).findIndex(s => $(s, tabbar).hasAttribute('aria-current')), dark: tone === 'dark', rtl: getComputedStyle(device).direction === 'rtl', small: tabbar.classList.contains('tb-min') && getComputedStyle(tabbar).transform !== 'none',
       bar: box(tabbar), pay: box(scan, tabbar.offsetLeft, tabbar.offsetTop), names: [...Object.values(TABS), '.scan'].map(s => $(s, tabbar).getAttribute('aria-label')), icons };
-    const key = JSON.stringify(msg); if (key === sent) return; sent = key; native.postMessage(msg);
-    clearTimeout(wait); if (under) tabbar.classList.remove('tb-plan'); else wait = setTimeout(() => tabbar.classList.add('tb-plan'), 280); // Apple's bar is whole before ours goes
+    const key = JSON.stringify(msg); if (key === sent) return; const was = sent && JSON.parse(sent).show; sent = key; clearTimeout(wait);
+    if (under && was !== 'under') { tabbar.classList.remove('tb-plan'); if (!hide()) { wait = setTimeout(() => native.postMessage(msg), 60); return; } } // ours is whole before Apple's goes, except when a lock must cover everything at once
+    native.postMessage(msg);
+    if (!under) { if (was === 'under') wait = setTimeout(() => tabbar.classList.add('tb-plan'), 120); else tabbar.classList.add('tb-plan'); }
   };
   window.nativeTab = i => !$('#lockWrap').hidden || (i < 0 ? $('.scan', tabbar) : $(Object.values(TABS)[i], tabbar)).click();
   const seen = new MutationObserver(sync); seen.observe(device, { attributes: true, attributeFilter: ['class', 'dir', 'data-theme'] });
@@ -1658,21 +1684,22 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
 })();
 
 /* Every other glass control on iPhone, iOS 26 and later (user 23-12): Apple's own glass buttons and switch over the page (capacitor/ios-glass.sh, SabaGlass).
-   The page's control stays underneath as the plan, plain, without WebKit's glass. It shows while it moves or something covers it; Apple's fades in over it once it rests,
-   and ours goes only when Apple's is whole, so there is never a gap or two glasses (the flicker of 24-12).
+   The page's control stays underneath as the plan, in WebKit's own drawing of the same glass. It shows while it moves or something covers it.
+   Apple's comes with the page itself, not after it: the pictures are drawn ahead (warm), and a page that leaves does not show ours again (user 24-12: the glass came late and went away on the way back).
+   Neither fades: glass that is partly see-through goes flat. One is whole before the other goes.
    Controls inside a scrolling page (quick actions, my QR, custom search) are sent with their place in the page, and the app moves them with the scroll view itself.
    shortcut: the branch cards and the map-type pair keep the CSS glass, they hold several buttons each */
 (() => {
   const native = window.webkit?.messageHandlers?.sabaGlass; if (!native) return;
   const drawn = new WeakMap(); // the pictures of a control, by its look: coming back to a page needs no new drawing
-  const SEL = '.glass-actions button, button.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg, .lang-seg, .ob-go .btn';
-  const live = new Map(), ids = new WeakMap(), els = [], files = new Map(); let sent = '', queued = 0, art = null, lost = false;
+  const SEL = '.glass-actions button, button.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg, .lang-seg, .ob-go .btn, .lg-act .btn:not(.loading), .a .a-foot .btn.primary:not(.loading)';
+  const live = new Map(), ids = new WeakMap(), els = [], files = new Map(); let sent = '', shown = [], late = 0, queued = 0, art = null, lost = 0, lostAt = 0;
   const load = src => { if (!files.has(src)) { if (files.size > 60) files.clear(); const i = new Image(); i.src = src; files.set(src, i.decode().then(() => i)); } return files.get(src); };
   const scroller = e => { for (let a = e, stuck = false; a && a !== device; a = a.parentElement) { const s = getComputedStyle(a); if (stuck ||= /sticky|fixed/.test(s.position)) return null; if (a !== e && /auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 2) return a; } return null; };
   // what the control holds, without its glass: icons, photo, badge and text, as one picture at 3x
   const paint = async (nodes, box) => {
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(box.width * 3), height: Math.round(box.height * 3) }), g = c.getContext('2d'); g.scale(3, 3); g.translate(-box.x, -box.y);
-    const at = nodes.map(n => { const s = getComputedStyle(n), q = document.createRange(); return [n, s, n.getBoundingClientRect(), [...n.childNodes].map(t => t.nodeType === 3 && t.data.trim() ? (q.selectNodeContents(t), q.getBoundingClientRect()) : null)]; }); // all places at one moment: the page may move while pictures load
+    const at = nodes.map(n => { const c = getComputedStyle(n), s = { getPropertyValue: k => s[k] }, q = document.createRange(); for (const k of ['visibility', 'transform', 'color', 'opacity', 'backgroundImage', 'backgroundColor', 'borderTopLeftRadius', 'backgroundSize', 'backgroundPosition', 'fontWeight', 'fontSize', 'fontFamily', 'direction']) s[k] = c[k]; for (const k of ['--icon-accent', '--sabapay']) s[k] = c.getPropertyValue(k); /* a copy: the style itself follows the page, and the chosen side came out in the other side's colour */ return [n, s, n.getBoundingClientRect(), [...n.childNodes].map(t => t.nodeType === 3 && t.data.trim() ? (q.selectNodeContents(t), q.getBoundingClientRect()) : null)]; }); // all places at one moment: the page may move while pictures load
     for (const [n, s, r, texts] of at) {
       if (!r.width || s.visibility === 'hidden') continue;
       if (n.localName === 'svg') {
@@ -1696,7 +1723,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     }
     return c.toDataURL().split(',')[1];
   };
-  const look = e => [e, ...e.querySelectorAll('*')].map(n => { const s = getComputedStyle(n); return s.color + s.backgroundImage.slice(-60); }).join() + e.innerHTML + e.offsetWidth;
+  const look = e => e.matches('.pl-seg, .lang-seg') ? [device.dataset.theme, getComputedStyle(e).color, e.textContent, e.offsetWidth].join() /* both looks of every side are drawn */ : [e, ...e.querySelectorAll('*')].map(n => { const s = getComputedStyle(n); return s.color + s.backgroundImage.slice(-60); }).join() + e.innerHTML + e.offsetWidth;
   const draw = async e => { // one picture, or one for each side of a switch
     art ||= new DOMParser().parseFromString(await (await fetch('assets/icons.svg')).text(), 'image/svg+xml');
     const parts = e.matches('.pl-seg, .lang-seg') ? $$('button', e) : null;
@@ -1706,29 +1733,38 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     return await (parts ? Promise.all(both)
       : paint([e, ...e.querySelectorAll('*')].filter(n => n !== e), e.getBoundingClientRect()).then(i => [i]));
   };
+  const picture = (e, key, use) => { const old = drawn.get(e) || drawn.set(e, new Map()).get(e); if (old.has(key)) use(old.get(key)); else draw(e).then(img => { if (old.size > 12) old.clear(); old.set(key, img); use(img); }, () => {}); };
+  let round = 0; const warm = async () => { const me = ++round; await document.fonts.ready; // every page's pictures before it is opened, a few at a time so that nothing on the screen waits
+    const all = $$(SEL).filter(e => e.offsetWidth), first = e => /^(onboarding|signin|unlock|home)$/.test(e.closest('.screen')?.dataset.screen) ? 0 : 1;
+    for (const e of all.sort((a, b) => first(a) - first(b))) { if (me !== round) return; picture(e, look(e), () => {}); await new Promise(r => setTimeout(r, 24)); } };
   const sync = () => {
-    queued = 0; const now = performance.now(), pulled = $('#homeScroll.pulling'), items = [];
-    const want = new Set(window.loader?.on || now - (current?.came || 0) < 420 /* the page is still sliding in: Apple's bell stood beside ours for a moment (24-12) */ || document.hidden || device.matches('.locked, .veil, .swiping') || $('.sheet-out') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current).filter(e => !(pulled?.contains(e) && !e.closest('.home-top')))); // pulled down to refresh: the page moves its own
-    for (const e of live.keys()) if (!want.has(e)) { e.classList.remove('ng'); live.delete(e); }
+    queued = 0; const now = performance.now(), pulled = $('#homeScroll.pulling'), items = [], coming = now - (current?.came || 0) < 420, slide = coming ? new DOMMatrix(getComputedStyle(current).transform).m41 : 0; // a page slides in: its controls are sent to where they will stand
+    const want = new Set(window.loader?.on || document.hidden || device.matches('.locked, .veil, .swiping') || $('.sheet-out') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current).filter(e => !(pulled?.contains(e) && !e.closest('.home-top')))); // pulled down to refresh: the page moves its own
+    for (const e of live.keys()) if (!want.has(e)) live.delete(e);
+    for (const e of $$('.ng')) if (!live.has(e) && (current.contains(e) || device.matches('.swiping'))) e.classList.remove('ng'); // on a page that is leaving, ours stay hidden
     for (const e of want) {
-      const r = e.getBoundingClientRect(), css = getComputedStyle(e), sc = scroller(e), box = [r.x, r.y + (sc?.scrollTop || 0), r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { box: null, since: 0, on: 0, key: '', img: null }; live.set(e, s);
-      const free = r.width && css.visibility !== 'hidden' && !e.disabled && (sc ? !lost : e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
-      if (!free || !s.box || box.some((v, i) => Math.abs(v - s.box[i]) >= 1)) { s.box = box; s.since = now; }
+      const r = e.getBoundingClientRect(), css = getComputedStyle(e), sc = scroller(e), box = [r.x - slide, r.y + (sc?.scrollTop || 0), r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { box: null, since: -1e4, on: 0, key: '', img: null }; live.set(e, s);
+      const free = r.width && css.visibility !== 'hidden' && !e.disabled && (sc ? (r.y > 150 || sc.scrollTop <= 0) /* the header covers ours, not Apple's */ && (!lost || lost < 9 && now - lostAt > 120) : e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
+      if (!s.box || box.some((v, i) => Math.abs(v - s.box[i]) >= 1)) { if (s.box && !coming) s.since = now; s.box = box; }
       if (!free || now - s.since < 200) { s.on = 0; e.classList.remove('ng'); continue; } // resting, and nothing over it
-      const key = look(e), dark = css.colorScheme === 'dark', old = drawn.get(e) || drawn.set(e, new Map()).get(e);
+      const key = look(e), dark = css.colorScheme === 'dark';
       if (key !== s.key) { s.key = key; const use = img => { if (s.key === key) { s.img = img; s.dark = dark; } }; // the glass turns dark or light together with its picture
-        if (old.has(key)) use(old.get(key)); else draw(e).then(img => { if (old.size > 12) old.clear(); old.set(key, img); use(img); sync(); }, () => {}); }
+        let now = true; picture(e, key, img => { use(img); if (!now) sync(); }); now = false; }
       if (!s.img) continue;
       if (!ids.has(e)) ids.set(e, els.push(e) - 1);
-      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), kyc: e.dataset.kyc || '', at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
-      if (!s.on) s.on = now; else if (now - s.on > 280) e.classList.add('ng'); // Apple's is whole before ours goes
+      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), pair: !!e.closest('.ob-go'), apple: e.matches('.pl-seg'), kyc: e.dataset.kyc || '', at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
+      if (!s.on) s.on = now; if (coming || now - s.on > 120) e.classList.add('ng'); // Apple's is whole before ours goes
     }
-    const msg = JSON.stringify(items); if (msg !== sent) { sent = msg; native.postMessage(items); }
+    const msg = JSON.stringify(items); if (msg === sent) return; sent = msg; clearTimeout(late);
+    const post = () => { shown = items.map(i => i.id); native.postMessage(items); }, back = shown.some(id => current.contains(els[id]) && !items.some(i => i.id === id)); // ours come back on this page: they are whole before Apple's go
+    if (back && !document.hidden && !device.matches('.locked, .veil')) late = setTimeout(post, 60); else post();
   };
-  window.nativeGlassLost = () => { lost = true; }; // the app did not find the scrolling view: those controls stay ours
+  window.nativeGlassLost = () => { lost++; lostAt = performance.now(); sent = ''; sync(); }; // the app did not find the scrolling view, a new page may not have it yet: asked again, then those controls stay ours
   window.nativeGlass = (id, part) => !$('#lockWrap').hidden ? 0 /* locked: nothing moves behind it */ : part === -2 ? manageQuick(+els[id].dataset.slot) : (part < 0 ? els[id] : $$('button', els[id])[part])?.click();
   new MutationObserver(() => { queued ||= requestAnimationFrame(sync); }).observe(device, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'dir', 'data-theme', 'aria-selected', 'aria-pressed'] });
-  setInterval(sync, 100);
+  device.addEventListener('scroll', () => { queued ||= requestAnimationFrame(sync); }, { capture: true, passive: true });
+  let look0 = 0; new MutationObserver(() => { clearTimeout(look0); look0 = setTimeout(warm, 500); }).observe(device, { attributes: true, attributeFilter: ['data-theme', 'lang'] });
+  setInterval(sync, 100); warm();
 })();
 
 /* Glass touch on iPhone (user 23-12), like Apple's interactive glass: it swells under the finger, leans and stretches towards it,

@@ -6,7 +6,7 @@ on:
     branches: [main]
 jobs:
   ipa:
-    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15, macos-15-intel] } } # one kind of Mac is often full (22-12, 23-12): ask for all three, one finished .ipa is enough
+    strategy: { fail-fast: false, matrix: { mac: [xcode-27, macos-26, macos-15] } } # xcode-27: iOS 27, the phone's own system (24-12). The Intel Mac was too slow to test on
     runs-on: ${{ matrix.mac }}
     defaults: { run: { working-directory: capacitor } }
     steps:
@@ -21,7 +21,7 @@ jobs:
       - run: npx cap sync ios # CocoaPods: the Capacitor module lives in the workspace, not the bare project
       - name: Build (no code signing)
         run: |
-          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer # iOS 26 SDK: the system draws real glass only for apps built with it
+          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_2[67]*.app | grep -v -e Candidate -e _27.3 | sort -V | tail -1)/Contents/Developer # iOS 26 SDK or later: the system draws real glass only for apps built with it. 27.3 is not final yet
           xcodebuild $( [ -d ios/App/App.xcworkspace ] && echo "-workspace ios/App/App.xcworkspace" || echo "-project ios/App/App.xcodeproj" ) -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > out.txt 2>&1 || { echo "::error title=xcode::$(grep -iE 'error|not installed' out.txt | head -c 3000 | tr '\n' ' ')"; exit 1; }
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           zip -qr saba-wallet-unsigned.ipa Payload

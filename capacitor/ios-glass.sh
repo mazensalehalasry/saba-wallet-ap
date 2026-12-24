@@ -5,7 +5,11 @@ set -e
 cd ios/App/App
 plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationPortrait"]' Info.plist # portrait only, like the design
 plutil -replace NSCameraUsageDescription -string 'لتصوير هويتك ومسح الرموز. Pour photographier votre pièce et scanner les codes.' Info.plist # iOS closes the app without it
+# Apps built for iOS 27 open only with scenes, and Capacitor 7 has none yet
+plutil -replace UIApplicationSceneManifest -json '{"UIApplicationSupportsMultipleScenes":false,"UISceneConfigurations":{"UIWindowSceneSessionRoleApplication":[{"UISceneConfigurationName":"Default","UISceneDelegateClassName":"$(PRODUCT_MODULE_NAME).SabaScene","UISceneStoryboardFile":"Main"}]}}' Info.plist
 cat >> AppDelegate.swift <<'SWIFT'
+
+class SabaScene: UIResponder, UIWindowSceneDelegate { var window: UIWindow? } // the storyboard fills it
 
 import WebKit
 
@@ -137,19 +141,16 @@ final class SabaTabs: UIView, UITabBarDelegate, WKScriptMessageHandler {
         return nil
     }
 
+    // It never fades: glass that is partly see-through goes flat, and the page looked like Android for a moment (user 24-12)
     func move(to show: String, small: Bool) {
         if show == shown && small == self.small { return }
-        let fast = show == "under" || shown == "under" // a sheet, the tour or the lock: the page's own bar takes this place at once
-        let shape: CGAffineTransform = show == "off" ? CGAffineTransform(translationX: 0, y: bounds.height + 26) : small ? CGAffineTransform(scaleX: 0.82, y: 0.82) : .identity
+        let fast = show == "under" || shown == "under" // a sheet, the tour or the lock: the page's own bar stands in the same place already
+        let away = CGAffineTransform(translationX: 0, y: max(bounds.height, (superview?.bounds.height ?? 0) - center.y + bounds.height) + 8)
+        let shape: CGAffineTransform = show == "off" ? away : small ? CGAffineTransform(scaleX: 0.82, y: 0.82) : .identity
+        if show == "on" && isHidden { isHidden = false; transform = fast ? shape : away }
         shown = show; self.small = small
-        if show == "on" { isHidden = false }
-        let change = { self.transform = shape; self.alpha = show == "off" ? 0 : 1 }
-        if fast { // fades over the page's own bar, which stands in the same place: no gap between the two
-            if show == "on" { alpha = 0; transform = shape }
-            UIView.animate(withDuration: 0.16, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: { self.alpha = show == "on" ? 1 : 0; self.transform = shape }) { _ in self.isHidden = self.shown != "on" }
-            return
-        }
-        UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: change) { _ in self.isHidden = self.shown != "on" }
+        if fast { transform = shape; isHidden = show != "on"; return }
+        UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: { self.transform = shape }) { _ in self.isHidden = self.shown != "on" }
     }
 }
 // Apple's own glass buttons and two-way switch over the page's fixed controls. app.js says where they stand and what they show, and takes the taps.
@@ -207,9 +208,58 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
             }
         }
     }
+    // Apple's own segmented control on glass, with its lens (user 24-12): a light thumb, so the names stay readable when it turns clear
+    final class Segments: UIVisualEffectView {
+        let bar = UISegmentedControl()
+        var names: [UIImage?] = [], at = 0, picked: (Int) -> Void = { _ in }
+        override init(effect: UIVisualEffect?) {
+            super.init(effect: effect)
+            bar.backgroundColor = .clear
+            bar.addAction(UIAction { [weak self] _ in guard let self else { return }; self.go(self.bar.selectedSegmentIndex); self.picked(self.at) }, for: .valueChanged)
+            contentView.addSubview(bar)
+        }
+        required init?(coder: NSCoder) { fatalError("built in code only") }
+        override func layoutSubviews() { super.layoutSubviews(); bar.frame = contentView.bounds.insetBy(dx: 4, dy: 4) }
+        func go(_ i: Int) { // first every name as it rests, then every name as it is chosen
+            at = i
+            let half = names.count / 2
+            for k in 0..<min(half, bar.numberOfSegments) { bar.setImage(names[k == i ? half + k : k], forSegmentAt: k) }
+            if bar.selectedSegmentIndex != i { bar.selectedSegmentIndex = i }
+        }
+        func show(_ pictures: [UIImage?], rtl: Bool) {
+            names = pictures
+            bar.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+            while bar.numberOfSegments < names.count / 2 { bar.insertSegment(with: nil, at: bar.numberOfSegments, animated: false) }
+            go(at)
+        }
+    }
+    // One of the two buttons on the front pages. Both live in one sheet of glass (pair), so they flow into each other like drops when they meet
+    final class Drop: UIVisualEffectView {
+        let name = UIImageView()
+        var teal: Bool?, tapped: () -> Void = {}
+        override init(effect: UIVisualEffect?) {
+            super.init(effect: effect)
+            cornerConfiguration = .capsule()
+            name.contentMode = .center
+            contentView.addSubview(name)
+            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
+        }
+        required init?(coder: NSCoder) { fatalError("built in code only") }
+        @objc func tap() { tapped() }
+        override func layoutSubviews() { super.layoutSubviews(); name.frame = contentView.bounds }
+        func paint(_ teal: Bool) {
+            if self.teal == teal { return }
+            self.teal = teal
+            let glass = UIGlassEffect(style: .regular)
+            glass.isInteractive = true
+            if teal { glass.tintColor = SabaGlass.teal }
+            effect = glass
+        }
+    }
+    static let teal = UIColor(red: 0, green: 104 / 255, blue: 120 / 255, alpha: 0.88) // a little of the page shows through; white letters keep 4.5 to 1 and more
+    var pair: UIVisualEffectView?
     weak var web: WKWebView?
     var live: [Int: UIView] = [:], art: [Int: [String]] = [:]
-    var fresh: Set<Int> = [] // still fading in
     var place: [Int: CGRect] = [:], rides: [Int: UIScrollView] = [:], watch: [Int: NSKeyValueObservation] = [:], from: CGFloat = 0 // controls inside a scrolling page
 
     init(web: WKWebView, talk: WKUserContentController) {
@@ -221,16 +271,16 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
     }
     required init?(coder: NSCoder) { fatalError("built in code only") }
 
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { subviews.contains { $0.isUserInteractionEnabled && $0.frame.contains(point) } } // the page keeps every other touch
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { live.values.contains { !$0.isHidden && $0.isUserInteractionEnabled && $0.frame.contains(point) } } // the page keeps every other touch
     func tap(_ id: Int, _ part: Int = -1) { web?.evaluateJavaScript("nativeGlass(\(id),\(part))") }
 
     func userContentController(_ talk: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let list = message.body as? [[String: Any]] else { return }
-        var kept: Set<Int> = []
+        var kept: Set<Int> = [], born: [(Drop, CGRect)] = []
         for s in list {
             guard let id = s["id"] as? Int, let b = s["box"] as? [Double], b.count == 4, let r = s["r"] as? Double, let img = s["img"] as? [String], let at = s["at"] as? Int else { continue }
             kept.insert(id)
-            let v = live[id] ?? make(id, at >= 0), frame = CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), look: UIUserInterfaceStyle = s["dark"] as? Bool == true ? .dark : .light
+            let new = live[id] == nil, v = live[id] ?? make(id, s), frame = CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), look: UIUserInterfaceStyle = s["dark"] as? Bool == true ? .dark : .light
             if v.overrideUserInterfaceStyle != look { v.overrideUserInterfaceStyle = look }
             if let p = s["page"] as? [Double], p.count == 3 {
                 place[id] = frame
@@ -246,7 +296,11 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
                     }
                 }
                 follow(id)
-            } else if v.frame != frame { v.frame = frame }
+            } else {
+                if rides[id] != nil { rides[id] = nil; watch[id] = nil; place[id] = nil; v.isHidden = false; v.isUserInteractionEnabled = true }
+                if v.frame != frame { v.frame = frame }
+                if new, let d = v as? Drop { born.append((d, frame)) }
+            }
             let pictures = art[id] == img ? nil : img.map { Data(base64Encoded: $0).flatMap { UIImage(data: $0, scale: 3) }?.withRenderingMode(.alwaysOriginal) }
             art[id] = img
             if let button = v as? UIButton {
@@ -254,7 +308,7 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
                 if pictures != nil || button.tag != tone {
                     var c: UIButton.Configuration = tone > 0 ? .prominentGlass() : .glass()
                     if tone == 1 { c.baseBackgroundColor = UIColor(red: 192 / 255, green: 152 / 255, blue: 51 / 255, alpha: 0.6) }
-                    if tone == 2 { c.baseBackgroundColor = UIColor(red: 0, green: 104 / 255, blue: 120 / 255, alpha: 1) }
+                    if tone == 2 { c.baseBackgroundColor = SabaGlass.teal }
                     if tone == 3 { c.baseBackgroundColor = UIColor(red: 192 / 255, green: 152 / 255, blue: 51 / 255, alpha: 0.92) } // the account is being checked: gold under dark letters
                     if tone == 4 { c.baseBackgroundColor = UIColor(red: 191 / 255, green: 86 / 255, blue: 0, alpha: 0.95) } // new photos are needed: orange under white ones
                     c.contentInsets = .zero
@@ -262,6 +316,12 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
                     c.image = pictures?.first ?? button.configuration?.image
                     button.configuration = c; button.tag = tone
                 }
+            } else if let d = v as? Drop {
+                d.paint(s["teal"] as? Bool == true)
+                d.overrideUserInterfaceStyle = look
+                if let pictures { d.name.image = pictures.first ?? nil }
+            } else if let bar = v as? Segments {
+                if let pictures { bar.at = at; bar.show(pictures, rtl: s["rtl"] as? Bool == true) } else if bar.at != at { bar.go(at) }
             } else if let sw = v as? Switch {
                 let rtl = s["rtl"] as? Bool == true
                 if sw.rtl != rtl { sw.rtl = rtl; sw.place() }
@@ -270,29 +330,28 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
             }
         }
         for id in live.keys where !kept.contains(id) { drop(id) }
-        for id in fresh { // it has its place and its picture now
-            guard let v = live[id], !(v is Switch) else { continue } // Apple: an effect view must not be see-through, its glass goes out. The page's switch under it looks the same
-            let full = rides[id] == nil ? 1 : v.alpha
-            v.alpha = 0
-            UIView.animate(withDuration: 0.2, delay: 0, options: .allowUserInteraction, animations: { v.alpha = full })
+        if born.count == 2, !UIAccessibility.isReduceMotionEnabled { // the two come out of one drop
+            let whole = born[0].1.union(born[1].1)
+            for (d, f) in born {
+                if d.teal == true { d.frame = whole } else { d.frame = f.insetBy(dx: f.width * 0.2, dy: 6); d.name.alpha = 0 }
+                d.layoutIfNeeded()
+            }
+            UIView.animate(withDuration: 0.6, delay: 0.18, usingSpringWithDamping: 0.78, initialSpringVelocity: 0, options: [.allowUserInteraction]) { for (d, f) in born { d.frame = f; d.name.alpha = 1; d.layoutIfNeeded() } }
         }
-        fresh.removeAll()
     }
-    func drop(_ id: Int) {
-        if let v = live[id] { // the page's own control is back under it already
-            v.isUserInteractionEnabled = false
-            UIView.animate(withDuration: 0.14, delay: 0.03, options: .beginFromCurrentState, animations: { v.alpha = 0 }) { _ in v.removeFromSuperview() }
-        }
-        live[id] = nil; fresh.remove(id); art[id] = nil; place[id] = nil; rides[id] = nil; watch[id] = nil
+    func drop(_ id: Int) { // at once: the page's own control is back under it already, or its page is leaving
+        live[id]?.removeFromSuperview()
+        live[id] = nil; art[id] = nil; place[id] = nil; rides[id] = nil; watch[id] = nil
+        if pair?.contentView.subviews.isEmpty == true { pair?.removeFromSuperview(); pair = nil }
     }
 
-    // The page scrolls in WebKit's own scroll view: the control moves in the same frame, and fades as it goes under the header like the page does
+    // The page scrolls in WebKit's own scroll view: the control moves in the same frame. Near the header the page's own takes its place, for it can go under the header
     func follow(_ id: Int) {
         guard let v = live[id], var f = place[id], let page = rides[id] else { return }
         f.origin.y -= page.contentOffset.y
         if v.frame != f { v.frame = f }
-        v.alpha = min(1, max(0, (f.minY - 60) / 50))
-        v.isUserInteractionEnabled = v.alpha > 0.6
+        let under = f.minY < 112 && page.contentOffset.y > 0 // a very quick scroll, before the page has answered
+        if v.isHidden != under { v.isHidden = under }
     }
     func find(_ p: [Double], in v: UIView) -> UIScrollView? {
         for s in v.subviews {
@@ -323,19 +382,38 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
         if g.state == .began, let id = live.first(where: { $0.value === g.view })?.key { tap(id, -2) }
     }
 
-    func make(_ id: Int, _ two: Bool) -> UIView {
+    func make(_ id: Int, _ s: [String: Any]) -> UIView {
         let v: UIView
-        if two {
+        var home: UIView = self
+        if s["apple"] as? Bool == true {
+            let bar = Segments(effect: UIGlassEffect(style: .regular))
+            bar.cornerConfiguration = .capsule()
+            bar.picked = { [weak self] i in self?.tap(id, i) }
+            v = bar
+        } else if s["at"] as? Int ?? -1 >= 0 {
             let sw = Switch(effect: UIGlassEffect(style: .regular))
             sw.cornerConfiguration = .capsule()
             sw.picked = { [weak self] i in self?.tap(id, i) }
             v = sw
+        } else if s["pair"] as? Bool == true {
+            let d = Drop(effect: nil)
+            d.tapped = { [weak self] in self?.tap(id) }
+            if pair == nil {
+                let glass = UIGlassContainerEffect()
+                glass.spacing = 14 // they stand 12 apart: as they come near they join
+                let both = UIVisualEffectView(effect: glass)
+                both.frame = bounds
+                both.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                addSubview(both)
+                pair = both
+            }
+            home = pair!.contentView
+            v = d
         } else {
             v = UIButton(configuration: .glass(), primaryAction: UIAction { [weak self] _ in self?.tap(id) })
         }
         live[id] = v
-        fresh.insert(id)
-        addSubview(v)
+        home.addSubview(v)
         return v
     }
 }

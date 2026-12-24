@@ -2,7 +2,7 @@
 # CI only: five journeys with real touches on an iOS 26 simulator, light then dark, on video (user 24-12). Run after ios-glass.sh and "npx cap sync ios",
 # JOURNEYS=short: only what is new or not proven yet; what passed is not repeated on every push (user 24-12). Everything: start the workflow by hand.
 # before ios-glass-test.sh, which changes the app's code. The page is put back at the end.
-export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer
+export DEVELOPER_DIR=$(ls -d /Applications/Xcode_2[67]*.app | grep -v -e Candidate -e _27.3 | sort -V | tail -1)/Contents/Developer
 PAGE=ios/App/App/public/index.html
 PLIST=ios/App/App/Info.plist
 cp "$PAGE" page.keep; cp "$PLIST" plist.keep; mkdir -p journeys ios/App/Journeys
@@ -21,7 +21,7 @@ addEventListener('load', () => {
   let touch = '-', kbs = '-', wrong = '-'; addEventListener('pointerdown', e => { touch = [Math.round(e.clientX), Math.round(e.clientY), e.target.id || String(e.target.className?.baseVal ?? e.target.className).split(' ')[0] || e.target.localName].join(); }, true); addEventListener('error', e => { wrong = String(e.message).replace(/\s+/g, '_').slice(0, 90); });
   const was = window.kbInset; window.kbInset = v => { kbs = v; was(v); };
   const dot = (y, f) => { const b = document.body.appendChild(document.createElement('i')); b.style.cssText = `position:fixed;left:0;top:${y}px;width:14px;height:14px;z-index:99`; b.addEventListener('click', f); };
-  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; }); dot(560, () => go('onboarding')); dot(600, () => closeSheet());
+  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; }); dot(560, () => go('onboarding')); dot(600, () => closeSheet()); dot(640, () => go(current === screens.home ? 'notif' : 'home')); dot(680, () => go('stats')); dot(720, () => setSlide((slide + 1) % 3)); dot(760, () => setSlide((slide + 2) % 3));
   const at = e => { if (!e || !e.getClientRects().length) return '0,0,0,0'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }, q = s => current.querySelector(s);
   setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'lang=' + getLang(), 'slider=' + at(q('#obLang')), 'in=' + at(q('#obIn')), 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
 });
@@ -60,6 +60,7 @@ final class Journeys: XCTestCase {
         say("\(ok ? "ok" : "FAIL") \(theme) \(what) \(more)" + (ok ? "" : " [\(name) at=\(p["at"] ?? "-") kb=\(p["kb"] ?? "-") touch=\(p["touch"] ?? "-") focus=\(p["focus"] ?? "-") sheet=\(p["sheet"] ?? "-") wrong=\(p["wrong"] ?? "-")]"))
         if !ok { bad.append(what) }
     }
+    func look(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/shots/look-\(theme)-\(n).png")) }
     var keys: Bool { (Int(page()["kb"] ?? "") ?? 0) > 120 } // what the app itself was told
     func page() -> [String: String] {
         guard let t = try? String(contentsOfFile: "/tmp/page.txt", encoding: .utf8) else { return [:] }
@@ -74,6 +75,8 @@ final class Journeys: XCTestCase {
     func until(_ s: Double, _ f: () -> Bool) -> Bool { let end = Date() + s; while Date() < end { if f() { return true }; usleep(150_000) }; return f() }
     func rest(_ s: Double) { usleep(UInt32(s * 1_000_000)) }
     func pull(_ x: CGFloat, _ a: CGFloat, _ b: CGFloat, _ v: XCUIGestureVelocity = .slow, hold: Double = 0) { spot(x, a).press(forDuration: 0.05, thenDragTo: spot(x, b), withVelocity: v, thenHoldForDuration: hold) }
+
+    func pullX(_ a: CGFloat, _ b: CGFloat) { spot(a, 380).press(forDuration: 0.05, thenDragTo: spot(b, 380), withVelocity: .fast, thenHoldForDuration: 0) }
 
     // the same place in pictures taken one after another: how many times it changed
     func changes(_ r: CGRect, for seconds: Double) -> Int {
@@ -93,26 +96,34 @@ final class Journeys: XCTestCase {
 
     func run(_ name: String) {
         theme = name
-        mark("1-open"); let t = Date()
+        mark("1-open-f"); let t = Date()
         app.launch()
         check(until(90) { page()["at"] == "signin" }, "the app opens", String(format: "%.1f s", Date().timeIntervalSince(t)))
         rest(1); check(page()["theme"] == name, "theme", page()["theme"] ?? "-")
 
-        if full { // the front door of 5.5: Apple's glass under the finger
-        spot(7, 567).tap(); check(until(10) { page()["at"] == "onboarding" }, "the front door"); rest(1.4)
+        // the front door: Apple's glass, and no black behind the picture when a page comes back (user 24-12)
+        mark("1b-door-f"); spot(7, 567).tap(); check(until(10) { page()["at"] == "onboarding" }, "the front door"); look("door"); rest(1.4)
+        spot(app.frame.width - 60, 300).press(forDuration: 0.1, thenDragTo: spot(app.frame.width - 60, 310)) // the pages start their 3 s again
+        mark("1c-swipes")
+        for _ in 0..<4 { pullX(330, 60); rest(0.9); pullX(60, 330); rest(0.9) }
+        for _ in 0..<2 { pullX(60, 330); rest(0.8); pullX(60, 330); rest(0.8); pullX(330, 60); rest(0.8); pullX(330, 60); rest(0.8) }
+        mark("1d-round"); rest(10); mark("1e-slider")
         let l = box("slider"); check(l.width > 100, "its glass is up")
         spot(l.minX + l.width / 2, l.midY).tap(); check(until(6) { page()["lang"] == "fr" }, "the language slider: a tap"); rest(1)
         spot(l.minX + l.width / 2, l.midY).press(forDuration: 0.1, thenDragTo: spot(l.minX + l.width * 0.17, l.midY), withVelocity: .slow, thenHoldForDuration: 0.3); check(until(6) { page()["lang"] == "ar" }, "the language slider: a drag"); rest(1)
-        tap("in"); check(until(10) { page()["at"] == "signin" }, "the glass button opens sign in"); rest(1)
-        }
+        let go = box("in"); spot(go.midX, go.midY).press(forDuration: 0.1, thenDragTo: spot(go.midX + 26, go.midY), withVelocity: .slow, thenHoldForDuration: 0.4); rest(0.4); look("door-after")
+        if page()["at"] == "onboarding" { tap("in") }
+        check(until(10) { page()["at"] == "signin" }, "the glass button opens sign in"); rest(1); look("signin")
 
         mark("2-login")
         tap("pin"); check(until(20) { keys }, "keyboard on sign in"); rest(1)
         guard keys else { return end() }
-        app.typeText("1234"); rest(0.5); mark("2b-enter"); tap("enter")
+        app.typeText("1234"); rest(0.5); mark("2b-enter-f"); tap("enter")
         check(until(30) { page()["at"] == "home" }, "home opens")
         if until(4, { page()["sheet"] == "true" }) { rest(0.6); spot(7, 607).tap() } // the safety notice after signing in: it stood over the page in the first runs, and nothing under it was tested
-        check(until(6) { page()["sheet"] == "false" }, "nothing stands over home"); rest(1.6); mark("2c-home")
+        check(until(6) { page()["sheet"] == "false" }, "nothing stands over home"); rest(1.6); look("home")
+        for i in 1...4 { spot(7, 647).tap(); rest(1.4); mark("2c-back\(i)\(i < 3 ? "-f" : "")"); spot(7, 647).tap(); check(until(6) { page()["at"] == "home" }, "back home \(i)"); rest(2.2) }
+        mark("2d-home")
         if full {
         let head = CGRect(x: 0, y: 48, width: app.frame.width, height: 64)
         check(changes(head, for: 10) == 0, "nothing flickers in the header for 10 s")
@@ -121,7 +132,7 @@ final class Journeys: XCTestCase {
         check(changes(head, for: 3) == 0, "nothing flickers after a quick scroll", "toggles=\(page()["toggles"] ?? "-")")
         }
 
-        // the finger may start anywhere above the tab bar (Mazen, 24-12: the lower third did not scroll on the phone)
+        // the finger may start anywhere above the tab bar (user 24-12: the lower third did not scroll on the phone)
         for (dotY, from) in [(CGFloat(487), 0), (CGFloat(527), 420)] {
             var moved: [String] = [], stuck: [Int] = []
             for y in stride(from: 780, through: 360, by: -60) {
@@ -137,7 +148,18 @@ final class Journeys: XCTestCase {
         }
         spot(7, 487).tap(); rest(0.6)
 
-        if !full { return end() }
+        if !full {
+            mark("6-stats-f"); spot(7, 687).tap(); check(until(6) { page()["at"] == "stats" }, "reports open"); rest(1.6); look("stats")
+            mark("7-map-f"); spot(7, 447).tap(); check(until(6) { page()["at"] == "places" }, "the map opens"); rest(3); look("map")
+            let s = box("seg"), was = page()["type"]
+            for x in [0.25, 0.75] where page()["type"] == was { spot(s.minX + s.width * x, s.midY).tap(); rest(1) }
+            check(page()["type"] != was, "the map's switch: a tap"); look("map-other")
+            let left = spot(s.minX + s.width * 0.25, s.midY), right = spot(s.minX + s.width * 0.75, s.midY), now = page()["type"]
+            right.press(forDuration: 0.1, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.5); rest(1)
+            if page()["type"] == now { left.press(forDuration: 0.1, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.5); rest(1) }
+            check(page()["type"] != now, "the map's switch: a drag")
+            return end()
+        }
         mark("3-refresh")
         pull(200, 330, 560, .slow, hold: 0.6); rest(5)
         check(page()["at"] == "home", "still home after the refresh")
@@ -196,8 +218,9 @@ cp -R ios/App/App.xcodeproj project.keep
 ruby -e "require 'xcodeproj'" 2> /dev/null || gem install xcodeproj --no-document > /dev/null 2>&1 || sudo gem install xcodeproj --no-document > /dev/null
 ruby journeys.rb || { echo "::error title=journeys::the test target was not made"; exit 1; }
 
-DEV=$(xcrun simctl list devices available | awk '/^-- iOS 26/{on=1;next} /^--/{on=0} on && /iPhone/' | grep -E 'iPhone 1[67]' | grep Pro | head -1 | grep -oE '[0-9A-F-]{36}')
-[ -n "$DEV" ] || { echo "::error title=journeys::no iOS 26 simulator on this machine"; exit 1; }
+DEV=$(xcrun simctl list devices available | awk '/^-- iOS 2[67]/{on=1;next} /^--/{on=0} on && /iPhone/' | grep -E 'iPhone 1[678] Pro ' | grep -v Max | tail -1 | grep -oE '[0-9A-F-]{36}')
+[ -n "$DEV" ] || { echo "::error title=journeys::no iOS 26 or 27 simulator on this machine"; exit 1; }
+echo "::notice title=simulator::$(xcrun simctl list devices available | awk '/^--/{s=$0} /'$DEV'/{print s, $0}')"
 SPACE=$( [ -d ios/App/App.xcworkspace ] && echo "-workspace ios/App/App.xcworkspace" || echo "-project ios/App/App.xcodeproj" )
 xcodebuild build-for-testing $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild -quiet > jb.txt 2>&1 || { echo "::error title=journeys build::$(grep -iE 'error' jb.txt | head -c 3000 | tr '\n' ' ')"; exit 1; }
 xcrun simctl boot "$DEV" 2> /dev/null; xcrun simctl bootstatus "$DEV" -b > /dev/null
