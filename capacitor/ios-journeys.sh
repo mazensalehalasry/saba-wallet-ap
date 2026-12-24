@@ -18,12 +18,12 @@ cat > probe.html <<'HTML'
 addEventListener('load', () => {
   let shift = 0, toggles = 0; const see = () => { shift = Math.max(shift, Math.abs(scrollY), Math.abs(visualViewport.offsetTop)); }; addEventListener('scroll', see); visualViewport.addEventListener('scroll', see);
   new MutationObserver(l => l.forEach(m => { if (/\bng\b/.test(m.oldValue || '') !== m.target.classList.contains('ng')) toggles++; })).observe(device, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
-  let touch = '-', kbs = '-', wrong = '-'; addEventListener('pointerdown', e => { touch = [Math.round(e.clientX), Math.round(e.clientY), e.target.id || String(e.target.className?.baseVal ?? e.target.className).split(' ')[0] || e.target.localName].join(); }, true); addEventListener('error', e => { wrong = String(e.message).replace(/\s+/g, '_').slice(0, 90); });
+  let touch = '-', kbs = '-', wrong = '-'; addEventListener('pointerdown', e => { touch = [Math.round(e.clientX), Math.round(e.clientY), e.target.id || String(e.target.className?.baseVal ?? e.target.className).split(' ')[0] || e.target.localName].join(); }, true); let mv = '-'; { let n = 0, c = 0, p = 0; const put = () => { mv = [n, c, p].join(); }; addEventListener('touchstart', () => { n = c = p = 0; put(); }, { capture: true, passive: true }); addEventListener('touchmove', e => { n++; if (e.defaultPrevented) p++; put(); }, { passive: true }); addEventListener('touchcancel', () => { c++; put(); }, true); } addEventListener('error', e => { wrong = String(e.message).replace(/\s+/g, '_').slice(0, 90); });
   const was = window.kbInset; window.kbInset = v => { kbs = v; was(v); };
   const dot = (y, f) => { const b = document.body.appendChild(document.createElement('i')); b.style.cssText = `position:fixed;left:0;top:${y}px;width:14px;height:14px;z-index:99`; b.addEventListener('click', f); };
   dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; }); dot(560, () => go('onboarding')); dot(600, () => closeSheet()); dot(640, () => go(current === screens.home ? 'notif' : 'home')); dot(680, () => go('stats')); dot(720, () => setSlide((slide + 1) % 3)); dot(760, () => setSlide((slide + 2) % 3));
   const at = e => { if (!e || !e.getClientRects().length) return '0,0,0,0'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }, q = s => current.querySelector(s);
-  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'side=' + [...current.querySelectorAll('.pl-seg button')].findIndex(b => b.getAttribute('aria-selected') === 'true'), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'lang=' + getLang(), 'slider=' + at(q('#obLang')), 'in=' + at(q('#obIn')), 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
+  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'side=' + [...current.querySelectorAll('.pl-seg button')].findIndex(b => b.getAttribute('aria-selected') === 'true'), 'kb=' + kbs, 'touch=' + touch, 'mv=' + mv, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'lang=' + getLang(), 'slider=' + at(q('#obLang')), 'in=' + at(q('#obIn')), 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
 });
 </script>
 HTML
@@ -136,13 +136,13 @@ final class Journeys: XCTestCase {
         // the finger may start anywhere above the tab bar (user 24-12: the lower third did not scroll on the phone)
         for (dotY, from) in [(CGFloat(487), 0), (CGFloat(527), 420)] {
             var moved: [String] = [], stuck: [Int] = []
-            for y in [660, 780, 765, 750, 720, 600, 540, 480, 420, 360] { // 24-12: 780 did not move, and it was also the first: now another one is first
+            for y in [660, 790, 785, 780, 775, 770, 765, 720, 600, 480, 360] { // 24-12: 780 did not move, and it was also the first: now another one is first
                 let top = { Int(self.page()["top"] ?? "") ?? -999 }
                 spot(7, dotY).tap(); rest(0.5); _ = until(6) { abs(top() - from) < 4 } // the page tells its place a little late on a slow Mac: 24-12 it was read before it had moved
                 let a = top()
                 pull(250, CGFloat(y), CGFloat(y) - 180, .default); rest(1.1); _ = until(4) { top() - a >= 90 }
                 let d = top() - a
-                moved.append("\(y):\(d)"); if d < 90 { stuck.append(y); moved.append("(touch \(page()["touch"] ?? "-"))") }
+                moved.append("\(y):\(d)"); if d < 90 { stuck.append(y); moved.append("(touch \(page()["touch"] ?? "-") moves,cancelled,prevented \(page()["mv"] ?? "-"))") }
                 if page()["at"] != "home" { moved.append("left home to \(page()["at"] ?? "-")"); break }
             }
             check(stuck.isEmpty, "home scrolls from every height, from \(from)", moved.joined(separator: " "))
