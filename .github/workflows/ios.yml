@@ -19,6 +19,7 @@ jobs:
       - run: npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#006878' --splashBackgroundColorDark '#006878'
       - run: sh app-icon.sh ios # Liquid Glass: light, dark, clear and tinted
       - run: npx cap sync ios # CocoaPods: the Capacitor module lives in the workspace, not the bare project
+      - run: sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = 1[1-4]\.[0-9]+/IPHONEOS_DEPLOYMENT_TARGET = 15.0/' ios/App/App.xcodeproj/project.pbxproj ios/App/Pods/Pods.xcodeproj/project.pbxproj # Xcode 27 builds for iOS 15 and later only (24-12)
       - name: Build (no code signing)
         run: |
           export DEVELOPER_DIR=$(ls -d /Applications/Xcode_2[67]*.app | grep -v -e Candidate -e _27.3 | sort -V | tail -1)/Contents/Developer # iOS 26 SDK or later: the system draws real glass only for apps built with it. 27.3 is not final yet
