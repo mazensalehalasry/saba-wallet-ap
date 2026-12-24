@@ -68,7 +68,7 @@ function result(kind) {
   onSheet('resAgain', () => { if (kind === 'unsent' && net.off) return toast('ما زال الاتصال غير متوفر.'); flow.after = null; submit(); });
   onSheet('resBack', closeSheet); onSheet('resHist', () => { flow.done = false; closeSheet(); showOp(HIST.indexOf(s.row)); });
 }
-function settle(s) { setTimeout(() => { if (s.row?.status !== 'pending') return; record(s, 'ok'); // shortcut: the real answer comes from the server, this one after 12 seconds
+function settle(s) { setTimeout(() => { if (s.row?.status !== 'pending') return; if (form.sum === s && !$('#sheetWrap').hidden && $('#sheet .res.pending')) { receipt(); buzz(true); } record(s, 'ok'); // shortcut: the real answer comes from the server, this one after 12 seconds
   notify('ops', [s.row[4], 'تأكدت عمليتك', `تم تنفيذ العملية بمبلغ ${s.amount}.`], HIST.indexOf(s.row)); if (s.card) { NOTIF[0][6] = s.card; NOTIF[0][7] = !s.info.length; } }, 12000); }
 
 /* ---------- history: every operation has a number and a state ---------- */
@@ -286,20 +286,68 @@ function newDevice() { // phone, PIN and the message code, asked once per phone;
 
 /* ---------- opening an account: what was typed is kept, then read once more before sending ---------- */
 const REG = ['rName', 'rDob', 'rNat', 'rType', 'rIssue', 'rExp', 'rAddr', 'rRef']; // not the ID number: it is never left on the phone
-const keepReg = () => store5.set('sw-reg', { step: reg.step, sex: $('.reg .seg [aria-checked="true"]')?.dataset.v || '', v: REG.map(i => $('#' + i).value) });
+const keepReg = () => store5.set('sw-reg', { n: digits(), step: reg.step, sex: $('.reg .seg [aria-checked="true"]')?.dataset.v || '', v: REG.map(i => $('#' + i).value) });
 screens.register.addEventListener('input', keepReg); screens.register.addEventListener('click', () => setTimeout(keepReg));
 function resumeReg() {
-  const r = store5.get('sw-reg', null); if (!r || !r.v.some(Boolean)) return reg.show(1);
+  const r = store5.get('sw-reg', null); if (r && r.n !== digits()) { // another number, another person: nothing of the first one shows
+    localStorage.removeItem('sw-reg'); [...REG, 'rId'].forEach(i => { $('#' + i).value = ''; }); $$('.reg .seg [role=radio]').forEach(b => b.setAttribute('aria-checked', 'false')); $('#rTerms').checked = false; idPics.clear(); return reg.show(1); }
+  if (!r || !r.v.some(Boolean)) return reg.show(1);
   REG.forEach((id, i) => { $('#' + id).value = r.v[i]; }); $$('.reg .seg [role=radio]').forEach(b => b.setAttribute('aria-checked', b.dataset.v === r.sex));
-  reg.show(Math.min(r.step, $('#rId').value ? 3 : 2)); toast('أكملنا من حيث توقفت.');
+  reg.show(Math.min(r.step, !$('#rId').value ? 2 : idPics.ready() ? 4 : 3)); toast('أكملنا من حيث توقفت.');
 }
 function drawReview() {
   const v = id => { const e = $('#' + id); return e.type === 'date' ? `<bdi dir="ltr">${e.value.split('-').reverse().join('/')}</bdi>` : e.tagName === 'SELECT' ? e.options[e.selectedIndex].textContent : raw(e.value); };
   $('#regReview').innerHTML = [[1, 'من أنت؟', [['الاسم الكامل', v('rName')], ['الجنس', $('.reg .seg [aria-checked="true"]').textContent], ['تاريخ الميلاد', v('rDob')], ['الجنسية', v('rNat')]]],
-    [2, 'وثيقة هويتك', [['نوع الهوية', v('rType')], ['رقم الهوية', v('rId')], ['تاريخ الانتهاء', v('rExp')]]], [3, 'أين تسكن؟', [['العنوان', v('rAddr')]]]].map(([n, t, l]) =>
-    `<div class="rv"><div class="rv-h"><h2>${t}</h2><button class="link sm" type="button" data-regstep="${n}">تعديل</button></div><dl class="sum">${l.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl></div>`).join('');
+    [2, 'وثيقة هويتك', [['نوع الهوية', v('rType')], ['رقم الهوية', v('rId')], ['تاريخ الانتهاء', v('rExp')]]], [3, 'صور الهوية', null], [4, 'أين تسكن؟', [['العنوان', v('rAddr')]]]].map(([n, t, l]) =>
+    `<div class="rv"><div class="rv-h"><h2>${t}</h2><button class="link sm" type="button" data-regstep="${n}">تعديل</button></div>${l ? `<dl class="sum">${l.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>` : idPics.strip()}</div>`).join('');
 }
 $('#regReview').addEventListener('click', e => { const b = e.target.closest('[data-regstep]'); if (b) reg.show(+b.dataset.regstep); });
+
+/* ---------- photos of the ID and a selfie with it (user 24-12) ----------
+   They live in memory only: never in localStorage, gone once sent or when the app closes. The bank's server receives them and says yes or no (NATIVE.md).
+   A passport has one page to show, so no back. The selfie is taken now, never picked from old photos. */
+const ID_ART = { // what the photo must look like, in the app's two colours
+  front: '<rect x="6" y="12" width="84" height="52" rx="7"/><circle class="g" cx="27" cy="33" r="7"/><path class="g" d="M15 53c1.5-7 6-10 12-10s10.5 3 12 10"/><path d="M50 28h30M50 38h30M50 48h18"/>',
+  page: '<rect x="14" y="5" width="68" height="66" rx="7"/><circle class="g" cx="33" cy="25" r="6"/><path class="g" d="M23 42c1.2-6 5-8.5 10-8.5s8.800 2.5 10 8.5"/><path d="M52 21h20M52 30h20M52 39h12M22 54h52M22 62h52"/>',
+  back: '<rect x="6" y="12" width="84" height="52" rx="7"/><path d="M6 26h84"/><path class="g" d="M16 44h64M16 54h64"/><path d="M16 35h26"/>',
+  self: '<circle cx="34" cy="24" r="13"/><path d="M8 70c2-17 11-25 26-25 8 0 14 2 18 7"/><rect class="g" x="54" y="38" width="36" height="25" rx="4"/><circle class="g" cx="64" cy="48" r="3.5"/><path class="g" d="M72 46h11M72 52h8M60 57h23"/>' };
+var idPics = {
+  got: {}, at: null,
+  list() { const pass = $('#rType').selectedIndex === 2;
+    return [pass ? ['front', 'صفحة البيانات في الجواز', 'الصفحة التي فيها صورتك', 'page'] : ['front', 'الهوية من الأمام', 'الوجه الذي فيه صورتك', 'front'], ...(pass ? [] : [['back', 'الهوية من الخلف', 'الوجه الثاني كاملاً', 'back']]), ['self', 'سيلفي مع الهوية', 'وجهك وهويتك معاً', 'self']]; },
+  art: k => `<svg class="idp-art" viewBox="0 0 96 76" aria-hidden="true">${ID_ART[k]}</svg>`,
+  ready() { return this.list().every(([k]) => this.got[k]); },
+  clear() { this.got = {}; },
+  draw() { const next = this.list().find(([k]) => !this.got[k])?.[0];
+    $('#idPics').innerHTML = this.list().map(([k, t, h, a]) => `<li><button type="button" data-idp="${k}" class="${this.got[k] ? 'done' : k === next ? 'next' : ''}">
+      <span class="idp-pic">${this.got[k] ? `<img src="${this.got[k]}" alt="">` : this.art(a)}</span><span class="idp-t"><b>${t}</b><small>${this.got[k] ? 'تمت. اضغط لتغييرها.' : h}</small></span>${icon(this.got[k] ? 'check-circle' : 'camera')}</button></li>`).join(''); },
+  strip() { return `<div class="idp-strip">${this.list().map(([k, t]) => `<figure><img src="${this.got[k] || ''}" alt=""><figcaption>${t}</figcaption></figure>`).join('')}</div>`; },
+  ask(k) { // how it should look, then the camera
+    this.at = k; const [, t, , a] = this.list().find(l => l[0] === k), self = k === 'self';
+    sheet(`<div class="idp-big">${this.art(a)}</div><h2 id="sheetTitle">${t}</h2>
+      <ul class="idp-tips">${(self ? ['وجهك ظاهر، بدون نظارة شمسية أو غطاء على الوجه', 'امسك الهوية بجانب وجهك، والكتابة عليها واضحة', 'الإضاءة أمامك وليست خلفك'] : ['الزوايا الأربع كلها داخل الصورة', 'بدون لمعان أو ظل على الكتابة', 'على سطح مستوٍ وبلون مختلف']).map(x => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul>
+      ${act('idpCam', 'التقاط صورة', 'primary', 'camera')}${self ? '' : act('idpLib', 'اختيار من المعرض', 'secondary', 'image')}${shut()}`);
+    onSheet('idpCam', () => { closeSheet(); need('camera', 'camera', 'الكاميرا لتصوير هويتك', 'نستخدمها لتأكيد هويتك عند فتح المحفظة.', 'استخدام الكاميرا', () => $(self ? '#idSelf' : '#idCam').click(),
+      () => { sheet(`${sheetHead('camera', 'الكاميرا غير مسموحة', self ? 'السيلفي يحتاج الكاميرا. اسمح بها من الإعدادات.' : 'اختر صورة الهوية من المعرض، أو اسمح بالكاميرا من الإعدادات.', 'warn')}${self ? '' : act('idpLib2', 'اختيار من المعرض')}${self ? phoneSet : phoneSet.replace('primary', 'ghost')}${shut()}`); onSheet('idpLib2', () => { closeSheet(); $('#idLib').click(); }); }); });
+    onSheet('idpLib', () => { closeSheet(); $('#idLib').click(); }); },
+  // shortcut: catches a small, dark or washed-out photo only; reading the ID and matching the face is the bank's server or its supplier
+  fault(c) { if (Math.max(c.width, c.height) < 600) return 'الصورة صغيرة، وقد لا تُقرأ الكتابة.';
+    const s = document.createElement('canvas'); s.width = s.height = 24; const g = s.getContext('2d'); g.drawImage(c, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let l = 0; for (let i = 0; i < d.length; i += 4) l += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; l /= 576;
+    return l < 45 ? 'الصورة مظلمة. صوّرها في مكان مضيء.' : l > 244 ? 'الإضاءة قوية على الصورة. ابتعد عن الضوء المباشر.' : ''; },
+  take(file) { const k = this.at; if (!file || !k) return; const again = () => this.ask(k);
+    const bad = () => { sheet(`${sheetHead('image', 'لم نتمكن من فتح الصورة', 'اختر صورة بصيغة JPG أو PNG، أو التقط صورة جديدة.', 'warn')}${act('idpAgain', 'حاول مرة أخرى')}${shut()}`); onSheet('idpAgain', again); };
+    const i = new Image(), u = URL.createObjectURL(file); i.onerror = () => { URL.revokeObjectURL(u); bad(); };
+    i.onload = () => { const m = Math.min(1, 1600 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * m); c.height = Math.round(i.height * m); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      const src = c.toDataURL('image/jpeg', .85), no = this.fault(c), t = this.list().find(l => l[0] === k)?.[1]; if (!t) return;
+      sheet(`<h2 id="sheetTitle">${no ? 'هل نعيد التصوير؟' : 'هل الصورة واضحة؟'}</h2><div class="idp-shot"><img src="${src}" alt="${t}"></div>
+        <p class="note${no ? ' warn' : ''}">${icon(no ? 'warning' : 'info')}<span>${no || (k === 'self' ? 'تأكد أن وجهك والهوية ظاهران وواضحان.' : 'تأكد أن كل الكتابة مقروءة والزوايا ظاهرة.')}</span></p>
+        ${no ? act('idpRe', 'إعادة التصوير') + act('idpUse', 'استخدام هذه الصورة', 'ghost') : act('idpUse', 'استخدام الصورة') + act('idpRe', 'إعادة التصوير', 'ghost')}`);
+      onSheet('idpUse', () => { this.got[k] = src; closeSheet(); this.draw(); if (this.ready()) $('[data-f="pics"]').classList.remove('err'); }); onSheet('idpRe', again); };
+    i.src = u; }
+};
+$('#idPics').addEventListener('click', e => { const b = e.target.closest('[data-idp]'); if (b) idPics.ask(b.dataset.idp); });
+['#idCam', '#idSelf', '#idLib'].forEach(id => $(id).addEventListener('change', e => { idPics.take(e.target.files[0]); e.target.value = ''; }));
+$('#rType').addEventListener('change', () => idPics.clear()); // another document: its photos are not these
 
 /* ---------- no connection: a thin strip on every page that leaves by itself ---------- */
 function drawNet() { $('#netBar').hidden = !net.off; const t = $('#netToggle'); t.textContent = net.off ? '📵 Offline' : '📶 Online'; t.setAttribute('aria-pressed', net.off); }
@@ -320,8 +368,9 @@ $('#otpChange').addEventListener('click', () => $('#otpBack').click());
 /* ---------- a sheet can be pulled down; a short pull puts it back ---------- */
 (() => {
   const w = $('#sheetWrap'), s = $('#sheet'); let d = null;
-  const start = (y, t, e) => { if (flow.sending || !e.closest('#sheet') || s.scrollTop > 0 || e.closest('input, select, textarea') || [...function* () { for (let x = e; x && x !== s; x = x.parentElement) yield x; }()].some(x => x.scrollTop > 0)) return; d = { y, t, v: 0, on: false }; };
-  const move = (y, t, ev) => { if (!d) return; const m = y - d.y; if (!d.on) { if (m < -6) { d = null; return; } if (m < 8) return; d.on = true; s.style.transition = 'none'; }
+  const start = (y, t, e) => { if (flow.sending || !e.closest('#sheet') || s.scrollTop > 0 || e.closest('input, select, textarea') || [...function* () { for (let x = e; x && x !== s; x = x.parentElement) yield x; }()].some(x => x.scrollTop > 0)) return; d = { y, t, v: 0, on: false, kb: device.classList.contains('kb') }; };
+  const move = (y, t, ev) => { if (!d) return; const m = y - d.y; if (d.kb) { if (m > 24) { d = null; document.activeElement?.blur(); } return; } // the first pull lowers the keyboard, what was typed stays
+    if (!d.on) { if (m < -6) { d = null; return; } if (m < 8) return; d.on = true; s.style.transition = 'none'; }
     if (ev.cancelable) ev.preventDefault(); d.v = (m - (d.m || 0)) / Math.max(1, t - d.t); d.t = t; d.m = Math.max(0, m); s.style.transform = `translateY(${d.m}px)`; };
   const end = () => { if (!d) return; const q = d; d = null; if (!q.on) return;
     const eat = ev => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true)); // the drag never presses the button it began on

@@ -130,10 +130,11 @@ const pinGate = (title, then, back = 'profile') => { flow.verify = { title, then
 const easyPin = p => /^(\d)\1+$/.test(p) || /^(\d\d)\1$/.test(p) || '01234567890'.includes(p) || '09876543210'.includes(p);
 // a switch turns on only after a successful check; cancelling or failing leaves it off (user 23-12)
 const onlyAfter = (sel, check, off) => $(sel).addEventListener('change', e => { if (!e.target.checked) return off?.(); e.target.checked = false; check(); });
+const bioTold = () => notify('sec', [BIO.icon, 'فُعّل الدخول السريع', 'لم تكن أنت؟ أوقف المحفظة.'], null, true);
 const bioOff = () => { quick.draw(); pinGate(BIO.stop, () => { quick.bio(false); go('profile'); toast(BIO.stopped); }); };
-onlyAfter('#setBio', () => { quick.draw(); demo.bio === 'none' ? bioAsk() : pinGate(BIO.on, () => { go('profile'); setTimeout(() => bioAsk(() => { quick.bio(true); toast(BIO.done); }), 380); }); }, bioOff);
+onlyAfter('#setBio', () => { quick.draw(); demo.bio === 'none' ? bioAsk() : pinGate(BIO.on, () => { go('profile'); setTimeout(() => bioAsk(() => { quick.bio(true); toast(BIO.done); bioTold(); }), 380); }); }, bioOff);
 onlyAfter('#setPin', () => pinGate('تفعيل الدخول بالرمز السري', () => { quick.set('pin', true); go('profile'); toast('تم تفعيل الدخول بالرمز السري.'); }), () => quick.set('pin', false));
-for (const [sel, k, other] of [['#bioLogin', 'bio', 'pay'], ['#bioConfirm', 'pay', 'bio']]) $(sel).addEventListener('change', e => { if (!e.target.checked && !quick.on(other)) return bioOff(); quick.set(k, e.target.checked); }); // the last use off = biometrics off
+for (const [sel, k, other] of [['#bioLogin', 'bio', 'pay'], ['#bioConfirm', 'pay', 'bio']]) $(sel).addEventListener('change', e => { if (!e.target.checked && !quick.on(other)) return bioOff(); if (!e.target.checked) return quick.set(k, false); e.target.checked = false; pinGate(BIO.on, () => { quick.set(k, true); go('profile'); toast(BIO.done); bioTold(); }); }); // the last use off = biometrics off
 // asked once, right after the number and PIN are correct and before home (user 23-12); the choice is saved only when the wallet opens
 function askQuick(then) {
   if (localStorage.getItem('sw-asked') || flow.quick) return then();
@@ -312,7 +313,7 @@ const otp = {
     if (this.busy) return this.draw(); this.v = v.replace(/\D/g, '').slice(0, 6); if (this.v) this.err(''); this.draw();
     const bad = { '000000': 'الرمز غير صحيح. راجع الرسالة وحاول مرة أخرى.', 111111: 'انتهت صلاحية الرمز. اطلب رمزاً جديداً.' }[this.v]; // two sample codes; the real ones come from the server
     if (bad) { this.busy = true; buzz(false); this.err(bad); $('#otpBoxes').classList.add('shake'); return setTimeout(() => { this.busy = false; $('#otpBoxes').classList.remove('shake'); this.v = ''; this.draw(); }, 450); }
-    if (this.v.length === 6) { document.activeElement?.blur(); $('#otpBoxes').classList.add('ok'); if (flow.mode === 'reset') localStorage.setItem('sw-user', DEMO_WALLET); /* just proved: no second code at login */ clearTimeout(this.next); this.next = setTimeout(() => current !== screens.otp ? 0 : flow.mode === 'login' ? loader.run(newDevice) : flow.mode === 'unfreeze' ? unfrozen() : go({ signup: 'register', reset: 'pin', change: 'pin' }[flow.mode]), 550); } },
+    if (this.v.length === 6) { document.activeElement?.blur(); $('#otpBoxes').classList.add('ok'); clearTimeout(this.next); this.next = setTimeout(() => current !== screens.otp ? 0 : flow.mode === 'login' ? loader.run(newDevice) : flow.mode === 'unfreeze' ? unfrozen() : go({ signup: 'register', reset: 'pin', change: 'pin' }[flow.mode]), 550); } },
   draw() { $('#otpIn').value = this.v; $$('#otpBoxes span').forEach((s, i) => { s.textContent = this.v[i] || ''; s.classList.toggle('filled', i < this.v.length); s.classList.toggle('cur', i === this.v.length); }); },
   count(n) { clearInterval(this.timer); const el = $('#otpTimer');
     const tick = () => { el.innerHTML = n > 0 ? `إعادة الإرسال بعد 0:${String(n).padStart(2, '0')}` : '<button class="link" type="button" id="resend">إعادة إرسال الرمز</button>'; n--; if (n < -1) clearInterval(this.timer); };
@@ -332,7 +333,7 @@ const pin = {
       const no = !this.first && (easyPin(this.v) ? 'اختر رمزاً أصعب. الأرقام المتكررة أو المتتالية سهلة التخمين.' : ['reset', 'change'].includes(flow.mode) && this.v === DEMO_PIN ? 'هذا رمزك الحالي. اختر رمزاً مختلفاً.' : '');
       if (no) this.shake(no);
       else if (!this.first) { this.first = this.v; this.v = ''; this.title(); this.draw(); }
-      else if (this.first === this.v) { DEMO_PIN = this.v; localStorage.setItem('sw-pin', this.v); tries.clear(); if (flow.mode === 'reset') { localStorage.setItem('sw-bio-pin', '1'); /* the new PIN once, then biometrics again */ signinReturning(); toast('تم تغيير رمزك السري. أدخل الرمز الجديد.'); } else if (flow.mode === 'change') { setMode('login'); go('profile'); toast('تم تغيير رمزك السري.'); notify('sec', ['lock', 'تغيّر رمزك السري', 'لم تكن أنت؟ أوقف المحفظة.'], null, true); } else askQuick(enterWallet); }
+      else if (this.first === this.v) { DEMO_PIN = this.v; localStorage.setItem('sw-pin', this.v); tries.clear(); if (flow.mode === 'reset') { localStorage.setItem('sw-bio-pin', '1'); /* the new PIN once, then biometrics again */ const known = localStorage.getItem('sw-user') === DEMO_WALLET; localStorage.setItem('sw-user', DEMO_WALLET); /* the code and the new PIN prove this phone: no second code at login */ signinReturning(); toast('تم تغيير رمزك السري. أدخل الرمز الجديد.'); notify('sec', ['lock', 'تغيّر رمزك السري', 'لم تكن أنت؟ أوقف المحفظة.'], null, true); if (!known) notify('sec', ['device', 'دخول من جهاز جديد', 'لم تكن أنت؟ أوقف المحفظة.'], null, 'لم أكن أنا، أوقف المحفظة'); } else if (flow.mode === 'change') { setMode('login'); go('profile'); toast('تم تغيير رمزك السري.'); notify('sec', ['lock', 'تغيّر رمزك السري', 'لم تكن أنت؟ أوقف المحفظة.'], null, true); } else askQuick(enterWallet); }
       else { if (++this.miss >= 2) { this.first = null; this.miss = 0; } this.shake(this.first ? 'الرمزان غير متطابقين. أعد التأكيد.' : 'الرمزان غير متطابقين. ابدأ من جديد.'); } // the confirmation again, from the start after two misses
     }, 180); },
   shake(t) { buzz(false); $('#pinErr').textContent = t; $('#pinErr').hidden = false; $('#pinDots').classList.add('shake'); setTimeout(() => { $('#pinDots').classList.remove('shake'); this.v = ''; this.title(); this.draw(); }, 450); },
@@ -352,6 +353,7 @@ const unlock = {
     this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
     if (this.v.length < 4) return;
     setTimeout(() => {
+      if (current !== screens.unlock || this.v.length < 4) return;
       if (tries.check(this.v)) { flow.notice = true; loader.run(() => go('home')); return; }
       $('#unlockDots').classList.add('shake'); $('#unlockErr').hidden = false;
       setTimeout(() => { $('#unlockDots').classList.remove('shake'); this.v = ''; this.draw(); }, 450);
@@ -365,7 +367,7 @@ function faceId() {
   if (bioStale()) return usePin(BIO.changed);
   sheet(`<div class="bio-art" id="sheetBio" aria-hidden="true">${$('#bioArt').innerHTML}</div><h2 id="sheetTitle">${BIO.name}</h2><p>${BIO.signin}</p>${shut('استخدم الرمز السري')}`);
   clearTimeout(bioTimer); bioTimer = setTimeout(() => { // closing the sheet stops it: a cancelled prompt never opens the wallet
-    if (demo.bio === 'fail') { buzz(false); return usePin(BIO.failed); }
+    if (bioStale()) return usePin(BIO.changed); if (demo.bio === 'fail') { buzz(false); return usePin(BIO.failed); }
     $('#sheetBio').classList.add('done'); bioTimer = setTimeout(() => { closeSheet(); flow.notice = true; loader.run(() => go('home')); }, 500); }, 1100);
 }
 $('#notYou').addEventListener('click', () => { const trusted = localStorage.getItem('sw-user'); quick.clear(); if (trusted) localStorage.setItem('sw-user', trusted); /* the phone stays trusted for that wallet; another wallet gets a code */ setMode('login'); go('signin'); });
@@ -396,28 +398,29 @@ $('#forgotNext').addEventListener('click', e => {
   busy(e.currentTarget, 600, () => { if ($('#fId').value.trim() === '0000') return noMatch(); flow.mode = 'reset'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); });
 });
 
-// open a wallet: 3 steps
+// open a wallet: 4 steps, then one look at everything
 const reg = {
   step: 1,
   show(n) {
     this.step = n;
     $$('.reg-step').forEach(s => s.hidden = +s.dataset.step !== n);
     $$('.steps span').forEach((s, i) => s.classList.toggle('on', i < n));
-    $('#stepOf').textContent = `${Math.min(n, 3)}/3`; if (n === 4) drawReview();
-    $('#regNext').textContent = n === 4 ? 'إنشاء محفظتي' : n === 3 ? 'مراجعة البيانات' : 'متابعة';
+    $('#stepOf').textContent = `${Math.min(n, 4)}/4`; if (n === 3) idPics.draw(); if (n === 5) drawReview();
+    $('#regNext').textContent = n === 5 ? 'إنشاء محفظتي' : n === 4 ? 'مراجعة البيانات' : 'متابعة';
     $('#regBody').scrollTop = 0;
   },
   rules: {
     1: s => ({ name: () => $('#rName').value.trim().split(/\s+/).length >= 2, gender: () => !!$('.seg [aria-checked="true"]', s), dob: () => $('#rDob').value && $('#rDob').value < today, nat: () => !!$('#rNat').value }),
     2: () => ({ idtype: () => !!$('#rType').value, idnum: () => $('#rId').value.trim().length >= 4, issue: () => $('#rIssue').value && $('#rIssue').value <= today, expiry: () => $('#rExp').value && $('#rExp').value > today }),
-    3: () => ({ addr: () => $('#rAddr').value.trim().length >= 3, terms: () => $('#rTerms').checked })
+    3: () => ({ pics: () => idPics.ready() }),
+    4: () => ({ addr: () => $('#rAddr').value.trim().length >= 3, terms: () => $('#rTerms').checked })
   }
 };
 $('#regNext').addEventListener('click', e => {
   const s = $(`.reg-step[data-step="${reg.step}"]`);
-  if (reg.step < 4) return check(s, reg.rules[reg.step](s)) && reg.show(reg.step + 1);
+  if (reg.step < 5) return check(s, reg.rules[reg.step](s)) && reg.show(reg.step + 1);
   if (net.off) return noInternet();
-  busy(e.currentTarget, 800, () => { localStorage.removeItem('sw-reg'); go('pin'); });
+  busy(e.currentTarget, 800, () => { localStorage.removeItem('sw-reg'); idPics.clear(); go('pin'); });
 });
 $('#regBack').addEventListener('click', () => reg.step > 1 ? reg.show(reg.step - 1) : go('signin'));
 $$('.seg').forEach(g => g.addEventListener('click', e => {
@@ -467,9 +470,9 @@ const stack = (() => {
     a.onfinish = () => { pose(front, backY, S, 0.6, 1, 0); a.cancel(); cards = [...cards.slice(1), front]; layout(false); busy = false; };
   }
   el.addEventListener('pointerdown', e => { if (busy || e.target.closest('.eye')) return; drag = { y0: e.clientY, t0: performance.now(), dy: 0 }; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', e => { if (!drag) return; let dy = e.clientY - drag.y0; if (dy > 0) dy = dy * 0.25; drag.dy = dy; follow(Math.min(1, Math.max(0, -dy / H)), dy); });
+  el.addEventListener('pointermove', e => { if (!drag) return; let dy = e.clientY - drag.y0; if (dy > 6) drag.down = true; if (dy > 0) dy = 0; /* down belongs to the page: pull to refresh */ drag.dy = dy; follow(Math.min(1, Math.max(0, -dy / H)), dy); });
   el.addEventListener('pointerup', e => {
-    if (!drag) return; const { dy, t0 } = drag; drag = null;
+    if (!drag) return; const { dy, t0, down } = drag; drag = null; if (down) return layout(true); // a pull is not a tap
     const v = dy / Math.max(1, performance.now() - t0); // px per ms
     if (Math.abs(dy) < 6) return next();                // tap
     if (-dy > H * 0.3 || v < -0.7) next(dy); else layout(true);
@@ -880,6 +883,7 @@ function bioConfirm() {
     <button class="btn secondary" type="button" id="bioUsePin">${icon('lock')}استخدم الرمز السري</button>
     <button class="btn ghost" type="button" data-sheet="close">إلغاء</button></div>`);
   const done = () => {
+    if (bioStale()) { clearTimeout(bioTimer); closeSheet(); go('confirm'); return toast(BIO.changed); }
     clearTimeout(bioTimer); const a = $('#sheetBio'); if (!a || $('#sheetWrap').hidden || a.classList.contains('done')) return;
     if (demo.bio === 'fail') { buzz(false); $('#bioHint').textContent = 'لم تنجح. حاول مرة أخرى أو استخدم الرمز السري.'; if (BIO === BIO_SET.ios) a.classList.add('idle'); return; }
     a.classList.add('done'); $('#bioHint').textContent = 'تم التحقق'; flow.sending = true;
@@ -936,6 +940,7 @@ const confirmPad = {
     this.v = k === 'del' ? this.v.slice(0, -1) : this.v + k; this.draw();
     if (this.v.length < 4) return;
     setTimeout(() => {
+      if (current !== screens.confirm || this.v.length < 4) return; // gone back meanwhile: nothing is sent
       if (tries.check(this.v)) return this.verify ? this.verify.then() : submit();
       $('#confirmDots').classList.add('shake'); $('#confirmErr').hidden = false;
       setTimeout(() => { $('#confirmDots').classList.remove('shake'); this.v = ''; this.draw(); }, 450);
@@ -1106,7 +1111,8 @@ $('#myQr').addEventListener('click', () => sheet(`<div class="sheet-ic big">${ic
 const changePin = () => { if (net.off) return offTell('لم يتغير رمزك السري'); flow.mode = 'change'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); };
 $('#changePin').addEventListener('click', () => pinGate('تغيير الرمز السري', changePin)); // the current PIN, then the code, then the new one twice
 $('#trustedDevice').addEventListener('click', () => sheet(`<div class="sheet-ic">${icon('device')}</div><h2 id="sheetTitle">تغيير الجهاز المعتمد</h2><p>استخدم هذه الخدمة لاعتماد هذا الجهاز للدخول إلى حسابك. بعد التأكيد يصبح هذا الجهاز هو الجهاز المعتمد الوحيد.</p>
-  <ul><li>${icon('warning')}<span><b>تنبيه أمني:</b> لا تؤكد الطلب إلا إذا كنت أنت من طلب تغيير الجهاز.</span></li></ul><button class="btn primary" type="button" data-done="تم إرسال رمز التحقق إلى رقمك المسجّل.">تأكيد الطلب</button><button class="btn ghost" type="button" data-sheet="close">إلغاء</button>`));
+  <ul><li>${icon('warning')}<span><b>تنبيه أمني:</b> لا تؤكد الطلب إلا إذا كنت أنت من طلب تغيير الجهاز.</span></li></ul><button class="btn primary" type="button" id="tdGo">تأكيد الطلب</button><button class="btn ghost" type="button" data-sheet="close">إلغاء</button>`));
+$('#sheet').addEventListener('click', e => { if (e.target.closest('#tdGo')) { closeSheet(); pinGate('تغيير الجهاز المعتمد', () => { go('profile'); toast('تم إرسال رمز التحقق إلى رقمك المسجّل.'); }); } });
 const langSheet = () => sheet(`<h2 id="sheetTitle">اللغة</h2><div class="choices">${[['ar', 'العربية'], ['fr', 'Français'], ['en', 'English']].map(([l, n]) => `<button type="button" data-lang="${l}"${getLang() === l ? ' class="on"' : ''}>${n}${getLang() === l ? ' ' + icon('check') : ''}</button>`).join('')}</div>`);
 $('#langRow').addEventListener('click', langSheet);
 $('#signinLang').addEventListener('click', langSheet); // language chip on the phone screen
@@ -1827,7 +1833,8 @@ const lock = {
     $('#lockBio').classList.remove('done'); $('#lockHint').textContent = BIO.scanning; },
   scan(touch) { // iPhone: Face ID needs only the person in front of it; Android: the tap on the icon stands in for the finger
     if (!this.on || $('#lockWrap').dataset.mode !== 'bio' || this.timer || (BIO !== BIO_SET.ios && !touch)) return;
-    this.timer = setTimeout(() => { if (demo.bio === 'fail') { buzz(false); this.mode('pin'); $('#lockErr').hidden = true; return toast(BIO.failed); } $('#lockBio').classList.add('done'); $('#lockHint').textContent = 'تم التحقق'; this.timer = setTimeout(() => this.open(), 550); }, touch ? 350 : 3000); // shortcut: the real app waits for the OS prompt's result, not a timer
+    const stale = () => { if (!bioStale()) return false; $('#lockWrap .kp-bio').style.visibility = 'hidden'; this.mode('pin'); toast(BIO.changed); return true; }; if (stale()) return; // a finger or face added while the lock was showing
+    this.timer = setTimeout(() => { if (stale()) return; if (demo.bio === 'fail') { buzz(false); this.mode('pin'); $('#lockErr').hidden = true; return toast(BIO.failed); } $('#lockBio').classList.add('done'); $('#lockHint').textContent = 'تم التحقق'; this.timer = setTimeout(() => this.open(), 550); }, touch ? 350 : 3000); // shortcut: the real app waits for the OS prompt's result, not a timer
   },
   open() { clearTimeout(this.timer); this.timer = null; slideOut($('#lockWrap')); $('#lockWrap').hidden = true; device.classList.remove('locked', 'veil'); [...device.children].forEach(e => { e.inert = false; }); this.calm(); },
   calm() { this.last = Date.now(); if (this.warned) { this.warned = false; $('#toast').classList.remove('show'); } },
@@ -1849,7 +1856,7 @@ pads.lock = lock;
 setInterval(() => {
   if (!flow.in || lock.on || document.hidden) return;
   const idle = Date.now() - lock.last;
-  if (idle >= LOCK.idle + LOCK.warn) lock.show();
+  if (idle >= LOCK.idle + LOCK.warn || idle < -5000) lock.show(); // below zero: the phone's clock was moved back
   else if (idle >= LOCK.idle && !lock.warned) { toast('ستُقفل محفظتك بعد 20 ثانية. المس الشاشة للاستمرار.'); clearTimeout(toastTimer); lock.warned = true; }
 }, 1000);
 ['pointerdown', 'pointermove', 'wheel'].forEach(t => addEventListener(t, () => lock.on ? lock.scan() : lock.calm(), { capture: true, passive: true }));
@@ -1859,9 +1866,9 @@ addEventListener('keydown', e => {
   if ($('#lockWrap').dataset.mode === 'pin' && (/^\d$/.test(e.key) || e.key === 'Backspace')) { e.stopImmediatePropagation(); lock.key(e.key === 'Backspace' ? 'del' : e.key); }
 }, true);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { lock.left = Date.now(); if (flow.in) device.classList.add('veil'); return; } // balances are covered at once
+  if (document.hidden) { lock.left = Date.now(); device.classList.add('veil'); if (loginPin.type === 'text') $('#loginEye').click(); return; } // balances, and an ID number or a PIN being typed, are covered at once
   device.classList.remove('veil');
-  if (flow.in && !lock.on && Date.now() - lock.left >= LOCK.away) lock.show(true); else if (lock.on) lock.scan(); else lock.calm();
+  if (flow.in && !lock.on && (Date.now() - lock.left >= LOCK.away || Date.now() < lock.left)) lock.show(true); else if (lock.on) lock.scan(); else lock.calm();
 });
 $('#lockBio').addEventListener('click', () => lock.scan(true));
 $$('.tries-forgot').forEach(b => b.addEventListener('click', () => { if (lock.on) lock.open(); dropSession(); go('forgot'); }));
@@ -1948,6 +1955,10 @@ window.Capacitor?.Plugins?.App?.addListener('backButton', androidBack);
   addEventListener('mousemove', free(e => { if (mouse) move(e.clientX, e.clientY, e.timeStamp, e); }), T); addEventListener('mouseup', free(() => { if (mouse) { mouse = false; end(); } }));
 })();
 
+/* The gold line around the control in use is for a real keyboard or a switch device: it comes with Tab or the arrows and goes with the first touch */
+addEventListener('keydown', e => { if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.classList.add('keys'); }, true);
+addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'), true);
+
 /* The keyboard (user 23-12): the app ends where the keyboard starts, so the button sits right above it; the page itself never moves, only what is inside it.
    The phone may send the height as it starts to move (kbInset); otherwise it is read from the visible area */
 (() => {
@@ -1972,9 +1983,6 @@ window.Capacitor?.Plugins?.App?.addListener('backButton', androidBack);
   vv.addEventListener('resize', () => { sync(); still(); }); vv.addEventListener('scroll', still); addEventListener('scroll', still); addEventListener('resize', sync);
   document.addEventListener('focusin', () => setTimeout(() => { still(); reveal(); }, 30)); document.addEventListener('input', () => requestAnimationFrame(reveal));
   document.addEventListener('click', e => { if (on && !e.target.closest('input, textarea, select, label, button, a')) document.activeElement?.blur(); }); // a tap beside the field closes it
-  let from = null; // so does pulling the page down from its top, as in Apple's apps: the number keys have no key of their own for it
-  document.addEventListener('touchstart', e => { let a = e.target; while (a && a !== device && !(a.scrollTop > 0)) a = a.parentElement; from = on && e.touches.length === 1 && (!a || a === device) ? e.touches[0].clientY : null; }, { passive: true });
-  document.addEventListener('touchmove', e => { if (from != null && e.touches[0].clientY - from > 56) { from = null; document.activeElement?.blur(); } }, { passive: true });
 })();
 
 /* Review page only: devices by use, StatCounter Djibouti (Samsung, Xiaomi, Apple) and Counterpoint 2026. [name, os, width, height, three buttons], sizes in dp / pt.

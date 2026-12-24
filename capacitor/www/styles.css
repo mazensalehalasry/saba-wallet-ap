@@ -32,6 +32,7 @@
 body { font-family: Gilroy, Tajawal, system-ui, sans-serif; background: #d9e3e5; min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px; }
 button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
 button:focus-visible, input:focus-visible, .stack:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+html:not(.keys) :focus-visible { outline: none !important; } /* the gold line only for someone who moves with a real keyboard: phones drew it on the first button of every window (user 24-12) */
 
 .review-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #0B3A42; }
 .review-bar select, .review-bar button { padding: 6px 10px; border-radius: 8px; border: 1px solid #b7c9cc; background: #fff; font: inherit; }
@@ -360,7 +361,7 @@ svg.i { width: 24px; height: 24px; stroke: none; fill: none; color: inherit; ove
 .reg { padding-bottom: 26px; }
 .reg-top { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
 .reg-top .back { margin: 0; }
-.steps { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.steps { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .steps span { height: 6px; border-radius: 3px; background: var(--border); transition: background .3s; }
 .steps span.on { background: var(--teal); } .device[data-theme="dark"] .steps span.on { background: var(--text-brand); }
 .step-of { font-size: calc(13px * var(--fs, 1)); font-weight: 400; color: var(--text-2); white-space: nowrap; }
@@ -1013,7 +1014,7 @@ b, strong { font-weight: 500; }
 .pl-ic { width: 44px; height: 44px; border-radius: 14px; background: var(--teal); color: #fff; --icon-accent: #fff; display: grid; place-items: center; flex: none; }
 .pl-txt { flex: 1; display: grid; gap: 2px; }
 .pl-txt b { font-size: calc(16px * var(--fs, 1)); font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl-txt span { font-size: calc(13px * var(--fs, 1)); color: var(--text-muted, #5B7479); }
+.pl-txt span { font-size: calc(13px * var(--fs, 1)); color: var(--text-2); }
 .pl-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .pl-acts .btn, .sheet .pl-info ~ .btn { height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; margin: 0; }
 .pl-acts .btn svg.i, .sheet .pl-info ~ .btn svg.i { width: 20px; height: 20px; }
@@ -1562,7 +1563,7 @@ html.app .statusbar > * { visibility: hidden; }
 .device.device.device .svc-form .f-box .sq { width: 44px; height: 44px; border: 0; border-radius: 22px; background: none; box-shadow: none; } .device.device.device .svc-form .f-box .sq:active { background: var(--fld-on); }
 .svc-form .f-box .sq:last-child { margin-inline-end: -12px; } .svc-form .f-box .sq + .sq { margin-inline-start: -12px; } .svc-form .f-box .sq svg.i { width: 20px; height: 20px; }
 /* account and its balance share one field */
-.acc { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; } .device .svc-form .acc select { width: 100%; padding: 0 0 18px; font-size: calc(15px * var(--fs, 1)); text-overflow: ellipsis; }
+.acc { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; } .device .svc-form .acc select { width: 100%; padding: 0 0 18px; font-size: min(calc(15px * var(--fs, 1)), 3.95vw); /* the currency is never cut */ text-overflow: ellipsis; }
 .acc-sub { position: absolute; bottom: 8px; inset-inline: 0; display: flex; gap: 2px; font-size: calc(12px * var(--fs, 1)); line-height: 1.3; white-space: nowrap; color: var(--text-2); pointer-events: none; } .svc-form .acc-sub .bal { font-size: calc(12px * var(--fs, 1)); line-height: 1.3; }
 .acc-sub span + .bal::before { content: "· "; }
 /* spacing: icon and fields a little lower, more air between them */
@@ -1648,7 +1649,7 @@ html.app img { -webkit-touch-callout: none; }
 @media (prefers-reduced-motion: reduce) { #device :is(.pl-btn, .profile-pill, .glass-actions button, .icon-btn, .scan-tools button, .back, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *):active, #device .tabbar button:is(:active, .near) svg { scale: 1; } }
 
 /* hidden amount (user 23-12): drawn dots, on the middle line of the text beside them, sized with it */
-.dots { display: inline-block; width: 2.9em; height: .3em; vertical-align: .22em; background: radial-gradient(circle closest-side, currentColor 92%, transparent) 0 0 / calc(100% / 6) 100%; }
+.dots:not(div) { display: inline-block; width: 2.9em; height: .3em; vertical-align: .22em; background: radial-gradient(circle closest-side, currentColor 92%, transparent) 0 0 / calc(100% / 6) 100%; }
 .card-bal .amt:has(.dots) { align-items: center; } .card-bal b:has(.dots) { display: flex; align-items: center; height: 1lh; }
 
 /* wrong PIN countdown (user 23-12): digits keep their width while it runs */
@@ -1849,10 +1850,11 @@ html.app.dev-on .statusbar > * { visibility: visible; }
 html.app body { position: fixed; inset: 0; min-height: 0; overflow: hidden; }
 html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px))); transition: background .3s, height .25s cubic-bezier(.38,.7,.125,1); }
 .tabbar.kb-off { visibility: hidden; opacity: 0; pointer-events: none; }
-.device.kb .svc-form > .btn.primary, .device.kb .lg-act { position: sticky; z-index: 2; bottom: -14px; box-shadow: 0 0 0 12px var(--bg-app), 0 -14px 16px 10px var(--bg-app); flex: none; }
+.device.kb .svc-form > .btn.primary, .device.kb .lg-act { position: sticky; z-index: 2; bottom: -14px; box-shadow: 0 0 0 12px var(--bg-app), -26px 0 0 12px var(--bg-app), 26px 0 0 12px var(--bg-app), 0 -14px 16px 10px var(--bg-app); flex: none; }
 .device.kb .lg-act { bottom: 0; box-shadow: none; } .device.kb .lg-logo, .device.kb #signinSub { display: none; } .device.kb .lg-head { margin-bottom: 14px; } .device.kb .lg .a-foot { display: none; } .device.kb .a { padding-bottom: 12px; } .device.kb .chat-screen { padding-bottom: 12px; }
 .device.kb .sheet { max-height: calc(100% - 56px); overflow-y: auto; padding-bottom: 14px; scrollbar-width: none; }
 .device.kb .sheet > * { flex-shrink: 0; }
+.device.kb .sheet:has(input:focus, textarea:focus) > .btn.primary { position: sticky; z-index: 2; bottom: 0; box-shadow: 0 0 0 14px var(--bg-surface), 0 -14px 16px 10px var(--bg-surface); } /* a sheet with a field: its button stays over the keys too */
 @media (max-height: 740px) { .device.kb .lg-head { display: none; } }
 /* text size: everything follows --fs; the parts with a fixed shape grow a little only */
 .device { --fsc: min(var(--fs, 1), 1.12); --fsp: min(var(--fs, 1), 1.3); } .device :is(.tabbar, .card, .glass-actions, .keypad, .otp, .splash, .statusbar, .ad-html, .pin-name, .st-chart, .home-head, .seg, .pl-seg, .rc-act) { --fs: var(--fsc); } .device :is([data-screen="signin"], [data-screen="otp"], [data-screen="pin"], [data-screen="unlock"], [data-screen="confirm"], .lock) { --fs: var(--fsp); }
@@ -1919,3 +1921,18 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 .sheet .rc-head { display: none; } .sheet:has(.rc-swap.sharing) .rc-head { display: flex; }
 .sheet .rc-done { gap: 10px; } .sheet .rc-hero { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 10px !important; } .sheet .rc-hero .rc-amt { margin: 0; }
 .sheet h2#sheetTitle.rc-title { display: inline-flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fs, 1)); font-weight: 400; }
+
+/* photos of the ID and the selfie with it, when opening a wallet (user 24-12) */
+.idp { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.idp button { width: 100%; min-height: 96px; display: flex; align-items: center; gap: 14px; padding: 12px; border: 1px solid var(--border); border-radius: 20px; background: var(--bg-surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.idp button.next { border-color: var(--text-brand); }
+.idp button > svg.i { flex: none; width: 24px; height: 24px; color: var(--icon); --icon-accent: var(--gold); margin-inline-end: 4px; } .idp button.done > svg.i { color: var(--success); --icon-accent: var(--success); }
+.idp-pic { flex: none; width: 96px; height: 72px; border-radius: 12px; overflow: hidden; background: var(--bg-brand-subtle); display: grid; place-items: center; } .idp-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.idp-art { width: 72px; fill: none; stroke: var(--icon); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .idp-art .g { stroke: var(--gold); }
+.idp-t { flex: 1; min-width: 0; display: grid; gap: 2px; } .idp-t b { font-size: calc(16px * var(--fs, 1)); font-weight: 600; line-height: 1.35; } .idp-t small { font-size: calc(13px * var(--fs, 1)); line-height: 1.45; color: var(--text-2); }
+.idp + .f-err { margin-top: 10px; } .f.err .idp button:not(.done) { border-color: var(--error); }
+.idp-big { width: 176px; margin: 4px auto 14px; padding: 18px; border-radius: 20px; background: var(--bg-brand-subtle); display: grid; place-items: center; } .idp-big .idp-art { width: 132px; stroke-width: 2.4; }
+.idp-tips { list-style: none; margin: 12px 0 18px; padding: 0; display: grid; gap: 10px; } .sheet .idp-tips li { background: none; border: 0; padding: 0; min-height: 0; display: flex; gap: 10px; align-items: flex-start; font-size: calc(15px * var(--fs, 1)); line-height: 1.5; color: var(--text); text-align: start; } .idp-tips svg.i { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--success); --icon-accent: var(--success); }
+.idp-shot { margin: 14px 0; border-radius: 16px; overflow: hidden; background: var(--bg-brand-subtle); display: grid; place-items: center; } .idp-shot img { display: block; max-width: 100%; max-height: min(42vh, 340px); object-fit: contain; }
+.idp-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; } .idp-strip figure { margin: 0; } .idp-strip img { display: block; width: 100%; height: 76px; object-fit: cover; border-radius: 12px; background: var(--bg-brand-subtle); } .idp-strip figcaption { margin-top: 6px; font-size: calc(12px * var(--fs, 1)); line-height: 1.4; color: var(--text-2); text-align: center; }
+@media (max-height: 700px) { .idp { gap: 8px; } .idp button { min-height: 80px; padding: 8px 12px; } .idp-pic { width: 84px; height: 62px; } .idp-art { width: 62px; } .idp-big { width: 132px; padding: 10px; margin-bottom: 8px; } .idp-big .idp-art { width: 96px; } }

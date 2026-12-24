@@ -3,9 +3,15 @@
 # before ios-glass-test.sh, which changes the app's code. The page is put back at the end.
 export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer
 PAGE=ios/App/App/public/index.html
-cp "$PAGE" page.keep; rm -rf journeys; mkdir -p journeys ios/App/Journeys
+PLIST=ios/App/App/Info.plist
+cp "$PAGE" page.keep; cp "$PLIST" plist.keep; rm -rf journeys; mkdir -p journeys ios/App/Journeys
+plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$PLIST" # this test only: the page tells the test where things are, over the computer's own address
+cat > tell.cjs <<'JS'
+const fs = require('fs'); require('http').createServer((q, s) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', () => { if (b) { fs.writeFileSync('/tmp/page.new', b); fs.renameSync('/tmp/page.new', '/tmp/page.txt'); } s.end(); }); }).listen(8899, '127.0.0.1');
+JS
+rm -rf /tmp/page.txt /tmp/shots; mkdir -p /tmp/shots; node tell.cjs & TELL=$!
 
-# a small reporter in the page: where things are and what moved. The test reads it as text; the three dots at the edge open a page without looking for it
+# a small reporter in the page: where things are and what moved (asking iOS for the page's text took 40 s each time, 24-12). The three dots at the edge open a page without looking for it
 cat > probe.html <<'HTML'
 <script>
 (() => { const n = +(localStorage.getItem('jn') || 0); localStorage.setItem('jn', n + 1); const set = { 'sw-tour': 1, 'sw-asked': 1, 'sw-ntf-asked': 1, 'sw-seen': 1, 'sw-user': '77123412', 'sw-phone': '77 12 34 12', 'sw-lang': 'ar', 'sw-theme': n % 2 ? 'dark' : 'light' };
@@ -13,11 +19,12 @@ cat > probe.html <<'HTML'
 addEventListener('load', () => {
   let shift = 0, toggles = 0; const see = () => { shift = Math.max(shift, Math.abs(scrollY), Math.abs(visualViewport.offsetTop)); }; addEventListener('scroll', see); visualViewport.addEventListener('scroll', see);
   new MutationObserver(l => l.forEach(m => { if (/\bng\b/.test(m.oldValue || '') !== m.target.classList.contains('ng')) toggles++; })).observe(device, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
-  const p = document.body.appendChild(document.createElement('p')); p.style.cssText = 'position:fixed;left:0;bottom:0;width:300px;height:3px;margin:0;overflow:hidden;font-size:2px;color:rgba(0,0,0,.02);z-index:99;pointer-events:none';
+  let touch = '-', kbs = '-', wrong = '-'; addEventListener('pointerdown', e => { touch = [Math.round(e.clientX), Math.round(e.clientY), e.target.id || String(e.target.className?.baseVal ?? e.target.className).split(' ')[0] || e.target.localName].join(); }, true); addEventListener('error', e => { wrong = String(e.message).replace(/\s+/g, '_').slice(0, 90); });
+  const was = window.kbInset; window.kbInset = v => { kbs = v; was(v); };
   const dot = (y, f) => { const b = document.body.appendChild(document.createElement('i')); b.style.cssText = `position:fixed;left:0;top:${y}px;width:14px;height:14px;z-index:99`; b.addEventListener('click', f); };
   dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; });
   const at = e => { if (!e || !e.getClientRects().length) return '0,0,0,0'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }, q = s => current.querySelector(s);
-  setInterval(() => { p.textContent = ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg'))].join(' '); }, 150);
+  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
 });
 </script>
 HTML
@@ -37,11 +44,18 @@ final class Journeys: XCTestCase {
         if let h = FileHandle(forWritingAtPath: f) { h.seekToEndOfFile(); h.write((s + "\n").data(using: .utf8)!); h.closeFile() }
     }
     func mark(_ n: String) { say("MARK \(theme)-\(n) \(Date().timeIntervalSince1970)") }
-    func check(_ ok: Bool, _ what: String, _ more: String = "") { say("\(ok ? "ok" : "FAIL") \(theme) \(what) \(more)"); if !ok { bad.append(what) } }
+    var shots = 0
+    func check(_ ok: Bool, _ what: String, _ more: String = "") {
+        shots += 1
+        let p = page(), name = String(format: "%02d", shots)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/shots/\(name).png"))
+        say("\(ok ? "ok" : "FAIL") \(theme) \(what) \(more)" + (ok ? "" : " [\(name) at=\(p["at"] ?? "-") kb=\(p["kb"] ?? "-") touch=\(p["touch"] ?? "-") focus=\(p["focus"] ?? "-") sheet=\(p["sheet"] ?? "-") wrong=\(p["wrong"] ?? "-")]"))
+        if !ok { bad.append(what) }
+    }
+    var keys: Bool { (Int(page()["kb"] ?? "") ?? 0) > 120 } // what the app itself was told
     func page() -> [String: String] {
-        let t = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'JJ '")).firstMatch
-        guard t.exists else { return [:] }
-        let w = t.label.split(separator: " ").map(String.init)
+        guard let t = try? String(contentsOfFile: "/tmp/page.txt", encoding: .utf8) else { return [:] }
+        let w = t.split(separator: " ").map(String.init)
         var d = ["at": w.count > 1 ? w[1] : ""]
         for x in w.dropFirst(2) { let p = x.split(separator: "=", maxSplits: 1).map(String.init); if p.count == 2 { d[p[0]] = p[1] } }
         return d
@@ -67,7 +81,7 @@ final class Journeys: XCTestCase {
         }
         return n
     }
-    func keyboardTop() -> CGFloat { let k = app.keyboards.firstMatch; return k.exists ? k.frame.minY : app.frame.maxY }
+    func keyboardTop() -> CGFloat { let k = app.keyboards.firstMatch; return k.exists ? k.frame.minY : app.frame.maxY } // where iOS says the keys are
 
     func run(_ name: String) {
         theme = name
@@ -77,7 +91,8 @@ final class Journeys: XCTestCase {
         rest(1); check(page()["theme"] == name, "theme", page()["theme"] ?? "-")
 
         mark("2-login")
-        tap("pin"); check(until(20) { app.keyboards.firstMatch.exists }, "keyboard on sign in"); rest(1)
+        tap("pin"); check(until(20) { keys }, "keyboard on sign in"); rest(1)
+        guard keys else { return end() }
         app.typeText("1234"); rest(0.5); tap("enter")
         check(until(30) { page()["at"] == "home" }, "home opens")
         rest(1.6)
@@ -94,7 +109,7 @@ final class Journeys: XCTestCase {
         mark("4-pay")
         spot(7, 407).tap(); check(until(10) { page()["at"] == "svcform" || box("amt").width > 0 }, "the transfer page opens", page()["at"] ?? "-"); rest(1.2)
         spot(7, 487).tap()
-        tap("amt"); check(until(15) { app.keyboards.firstMatch.exists }, "number keys"); rest(1.4)
+        tap("amt"); check(until(15) { keys }, "number keys"); rest(1.4)
         var next = box("next"), top = keyboardTop()
         check(next.height > 30 && next.maxY <= top + 1 && next.minY > 80, "the button is whole over the number keys", "button \(Int(next.minY))-\(Int(next.maxY)) keys from \(Int(top))")
         check(!app.toolbars.firstMatch.exists, "no strip of arrows")
@@ -104,8 +119,8 @@ final class Journeys: XCTestCase {
         check(abs(box("title").minY - y) < 1 && page()["shift"] == "0", "the page does not shake when scrolled", "shift=\(page()["shift"] ?? "-")")
         if box("text").width > 0, box("text").midY < top { tap("text"); rest(1.6); next = box("next"); top = keyboardTop()
             check(next.maxY <= top + 1 && next.height > 30, "the button is whole over the letters", "button \(Int(next.minY))-\(Int(next.maxY)) keys from \(Int(top))") }
-        for _ in 0..<3 where app.keyboards.firstMatch.exists { pull(200, 180, 330, .default); rest(0.8) }
-        check(!app.keyboards.firstMatch.exists, "a pull down closes the keys")
+        for _ in 0..<3 where keys { pull(200, 180, 330, .default); rest(0.8) }
+        check(!keys, "a pull down closes the keys")
 
         mark("5-switch")
         spot(7, 447).tap(); check(until(10) { page()["at"] == "places" }, "the map opens"); rest(2.5)
@@ -114,9 +129,9 @@ final class Journeys: XCTestCase {
             right.press(forDuration: 0.1, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.5); rest(1); if page()["type"] != was { break }
             left.press(forDuration: 0.1, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.5); rest(1); if page()["type"] != was { break } }
         check(page()["type"] != was, "the switch follows the finger", "\(was ?? "-") to \(page()["type"] ?? "-")")
-        rest(1); mark("end")
-        app.terminate()
+        end()
     }
+    func end() { rest(1); mark("end"); app.terminate(); try? FileManager.default.removeItem(atPath: "/tmp/page.txt") }
     func testJourneys() {
         continueAfterFailure = true
         run("light"); run("dark")
@@ -156,8 +171,8 @@ REC=$!
 i=0; until grep -q 'Recording started' rec.txt || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
 echo "START $(date +%s)" > journeys/result.txt
 xcodebuild test-without-building $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild > jt.txt 2>&1; CODE=$?
-kill -INT $REC; wait $REC
+kill -INT $REC; wait $REC; kill $TELL; cp /tmp/shots/*.png journeys/ 2> /dev/null
 cat /tmp/journeys.txt >> journeys/result.txt
-cp page.keep "$PAGE"; rm -rf ios/App/App.xcodeproj ios/App/Journeys; mv project.keep ios/App/App.xcodeproj
+cp page.keep "$PAGE"; cp plist.keep "$PLIST"; rm -rf ios/App/App.xcodeproj ios/App/Journeys; mv project.keep ios/App/App.xcodeproj
 echo "::notice title=journeys::$(grep -E '^(ok|FAIL|DONE)' journeys/result.txt | tr '\n' ';' | head -c 3900)"
 [ $CODE = 0 ] || { grep -q '^DONE' journeys/result.txt || echo "::error title=journeys stopped::$(grep -iE 'error|failed|crash' jt.txt | tail -15 | tr '\n' ' ' | head -c 3000)"; exit 1; }

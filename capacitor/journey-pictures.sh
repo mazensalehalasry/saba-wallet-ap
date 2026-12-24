@@ -14,6 +14,7 @@ if [ ! -f sheets.b64 ]; then
     # 40 pictures spread over the journey; the switch and the refresh are short, so theirs are close together
     ffmpeg -nostdin -loglevel error -ss "$A" -t "$LONG" -i "$F" -vf "fps=40/$LONG,scale=150:-2,tile=10x4:padding=4:color=gray" -frames:v 1 -q:v 7 "sheets/$NAME.jpg" -y || true
   done < marks.txt 3< <(tail -n +2 marks.txt)
+  ls "$(dirname "$F")"/[0-9][0-9].png > /dev/null 2>&1 && ffmpeg -nostdin -loglevel error -pattern_type glob -i "$(dirname "$F")/[0-9][0-9].png" -vf 'scale=220:-2,tile=8x4:padding=4:color=gray' -frames:v 1 -q:v 6 sheets/checks.jpg -y || true
   ls -l sheets; tar cf - sheets | base64 -w 3900 > sheets.b64; wc -l sheets.b64
 fi
 N=$(( ($1 - 1) * 10 ))

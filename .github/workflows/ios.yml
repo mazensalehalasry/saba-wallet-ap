@@ -27,7 +27,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'saba-wallet-ios-${{ matrix.mac }}', path: capacitor/saba-wallet-unsigned.ipa }
       - name: Five journeys with real touches, on video
-        timeout-minutes: 40
+        timeout-minutes: 25
         run: sh ios-journeys.sh
       - uses: actions/upload-artifact@v4
         if: always()

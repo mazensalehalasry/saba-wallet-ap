@@ -4,6 +4,7 @@
 set -e
 cd ios/App/App
 plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationPortrait"]' Info.plist # portrait only, like the design
+plutil -replace NSCameraUsageDescription -string 'لتصوير هويتك ومسح الرموز. Pour photographier votre pièce et scanner les codes.' Info.plist # iOS closes the app without it
 cat >> AppDelegate.swift <<'SWIFT'
 
 import WebKit

@@ -107,7 +107,7 @@ grep -q 'GLASSTAP switch=atm back=home' app.txt || { echo "::error title=native 
 case "$SHAPE" in *" cut=0 "*) echo "::notice title=glass shape OK::$(echo "$SHAPE" | head -c 1800)" ;; *) echo "::error title=glass shape::${SHAPE:-no report}"; BAD=1 ;; esac
 LINE=$(grep -m1 GLASSTEST app.txt | tr -d '\r')
 case "$LINE" in
-  *"supports=true os=ios login=-apple-system-glass-material tabbar=none"*) echo "::notice title=glass OK::$LINE" ;;
+  *"supports=true os=ios login=none tabbar=none"*) echo "::notice title=glass OK::$LINE" ;;
   *) echo "::error title=glass::${LINE:-no answer from the app after ${i}s, running: $(xcrun simctl spawn "$DEV" launchctl list | grep -c "$APP_ID"), output: $(tail -c 1500 app.txt | tr '\n' ' ')}"; exit 1 ;;
 esac
 [ -z "$BAD" ]
