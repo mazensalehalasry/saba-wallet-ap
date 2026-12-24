@@ -156,58 +156,6 @@ final class SabaTabs: UIView, UITabBarDelegate, WKScriptMessageHandler {
 // Apple's own glass buttons and two-way switch over the page's fixed controls. app.js says where they stand and what they show, and takes the taps.
 @available(iOS 26.0, *)
 final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelegate {
-    // Two sides under one sheet of glass (24-12). Apple's segmented control turned its thumb clear while it was dragged and the names could not be read:
-    // here the thumb stays teal, and each name is drawn twice, dark and white, with the white one showing only where the thumb is.
-    final class Switch: UIVisualEffectView {
-        let thumb = UIView(), white = UIView(), hole = UIView()
-        var dark: [UIImageView] = [], light: [UIImageView] = [], at = 0, rtl = false, x: CGFloat?, picked: (Int) -> Void = { _ in }
-        override init(effect: UIVisualEffect?) {
-            super.init(effect: effect)
-            thumb.backgroundColor = UIColor(red: 0, green: 104 / 255, blue: 120 / 255, alpha: 1)
-            hole.backgroundColor = .black
-            white.mask = hole
-            for v in [thumb, white] { v.isUserInteractionEnabled = false }
-            contentView.addSubview(thumb); contentView.addSubview(white)
-            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped))) // on the glass itself, like Drop: on its content the tap never came (iPhone checks of 24-12)
-            addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragged)))
-        }
-        required init?(coder: NSCoder) { fatalError("built in code only") }
-        var count: Int { max(1, dark.count) }
-        var part: CGFloat { (bounds.width - 8) / CGFloat(count) }
-        func left(_ i: Int) -> CGFloat { 4 + part * CGFloat(rtl ? count - 1 - i : i) }
-        func side(_ x: CGFloat) -> Int { let i = min(count - 1, max(0, Int((x - 4) / part))); return rtl ? count - 1 - i : i }
-        func show(_ pictures: [UIImage?]) { // first every name dark, then every name white
-            for v in dark + light { v.removeFromSuperview() }
-            let half = pictures.count / 2, make = { (p: UIImage?) in let v = UIImageView(image: p); v.contentMode = .center; return v }
-            dark = pictures.prefix(half).map(make); light = pictures.suffix(half).map(make)
-            for v in dark { contentView.insertSubview(v, belowSubview: thumb) }
-            for v in light { white.addSubview(v) }
-            place()
-        }
-        func place(big: Bool = false) {
-            guard bounds.width > 8 else { return }
-            white.frame = bounds
-            for (i, v) in dark.enumerated() { v.frame = CGRect(x: left(i), y: 0, width: part, height: bounds.height) }
-            for (i, v) in light.enumerated() { v.frame = CGRect(x: left(i), y: 0, width: part, height: bounds.height) }
-            let f = CGRect(x: x ?? left(at), y: 4, width: part, height: bounds.height - 8).insetBy(dx: big ? -2 : 0, dy: big ? -2 : 0)
-            thumb.frame = f; hole.frame = f
-            thumb.layer.cornerRadius = f.height / 2; hole.layer.cornerRadius = f.height / 2
-        }
-        override func layoutSubviews() { super.layoutSubviews(); if x == nil { place() } }
-        func go(_ i: Int) {
-            at = i; x = nil
-            UIView.animate(withDuration: 0.38, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.place() }
-        }
-        func pick(_ i: Int) { let new = i != at; go(i); if new { picked(i) } }
-        @objc func tapped(_ g: UITapGestureRecognizer) { pick(side(g.location(in: contentView).x)) }
-        @objc func dragged(_ g: UIPanGestureRecognizer) {
-            switch g.state {
-            case .began, .changed: x = min(4 + part * CGFloat(count - 1), max(4, g.location(in: contentView).x - part / 2)); place(big: true)
-            case .ended: pick(side(g.location(in: contentView).x))
-            default: go(at)
-            }
-        }
-    }
     // Apple's own segmented control on glass, with its lens (user 24-12): a light thumb, so the names stay readable when it turns clear
     final class Segments: UIVisualEffectView {
         let bar = UISegmentedControl()
@@ -322,11 +270,6 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
                 if let pictures { d.name.image = pictures.first ?? nil }
             } else if let bar = v as? Segments {
                 if let pictures { bar.at = at; bar.show(pictures, rtl: s["rtl"] as? Bool == true) } else if bar.at != at { bar.go(at) }
-            } else if let sw = v as? Switch {
-                let rtl = s["rtl"] as? Bool == true
-                if sw.rtl != rtl { sw.rtl = rtl; sw.place() }
-                if sw.at != at, sw.x == nil { if sw.dark.isEmpty { sw.at = at } else { sw.go(at) } }
-                if let pictures { sw.show(pictures) }
             }
         }
         for id in live.keys where !kept.contains(id) { drop(id) }
@@ -385,16 +328,11 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
     func make(_ id: Int, _ s: [String: Any]) -> UIView {
         let v: UIView
         var home: UIView = self
-        if s["apple"] as? Bool == true {
+        if s["at"] as? Int ?? -1 >= 0 { // the three switches: map, reports, language
             let bar = Segments(effect: UIGlassEffect(style: .regular))
             bar.cornerConfiguration = .capsule()
             bar.picked = { [weak self] i in self?.tap(id, i) }
             v = bar
-        } else if s["at"] as? Int ?? -1 >= 0 {
-            let sw = Switch(effect: UIGlassEffect(style: .regular))
-            sw.cornerConfiguration = .capsule()
-            sw.picked = { [weak self] i in self?.tap(id, i) }
-            v = sw
         } else if s["pair"] as? Bool == true {
             let d = Drop(effect: nil)
             d.tapped = { [weak self] in self?.tap(id) }

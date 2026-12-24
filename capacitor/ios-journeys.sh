@@ -23,7 +23,7 @@ addEventListener('load', () => {
   const dot = (y, f) => { const b = document.body.appendChild(document.createElement('i')); b.style.cssText = `position:fixed;left:0;top:${y}px;width:14px;height:14px;z-index:99`; b.addEventListener('click', f); };
   dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; }); dot(560, () => go('onboarding')); dot(600, () => closeSheet()); dot(640, () => go(current === screens.home ? 'notif' : 'home')); dot(680, () => go('stats')); dot(720, () => setSlide((slide + 1) % 3)); dot(760, () => setSlide((slide + 2) % 3));
   const at = e => { if (!e || !e.getClientRects().length) return '0,0,0,0'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }, q = s => current.querySelector(s);
-  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'lang=' + getLang(), 'slider=' + at(q('#obLang')), 'in=' + at(q('#obIn')), 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
+  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'side=' + [...current.querySelectorAll('.pl-seg button')].findIndex(b => b.getAttribute('aria-selected') === 'true'), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'lang=' + getLang(), 'slider=' + at(q('#obLang')), 'in=' + at(q('#obIn')), 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
 });
 </script>
 HTML
@@ -151,6 +151,9 @@ final class Journeys: XCTestCase {
 
         if !full {
             mark("6-stats-f"); spot(7, 687).tap(); check(until(6) { page()["at"] == "stats" }, "reports open"); rest(1.6); look("stats")
+            let r = box("seg"), side = page()["side"]
+            for x in [0.17, 0.83] where page()["side"] == side { spot(r.minX + r.width * x, r.midY).tap(); rest(1) }
+            check(page()["side"] != side, "the reports' switch: a tap"); look("stats-other")
             mark("7-map-f"); spot(7, 447).tap(); check(until(6) { page()["at"] == "places" }, "the map opens"); rest(3); look("map")
             let s = box("seg"), was = page()["type"]
             for x in [0.25, 0.75] where page()["type"] == was { spot(s.minX + s.width * x, s.midY).tap(); rest(1) }

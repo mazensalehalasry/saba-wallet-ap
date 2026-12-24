@@ -1697,14 +1697,15 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   const drawn = new WeakMap(); // the pictures of a control, by its look: coming back to a page needs no new drawing
   const SEL = '.glass-actions button, button.back, .icon-btn, .pl-btn, .profile-pill, .lg .a-chip, .lg .lg-bio, .lg .lg-help > *, .scan-tools button, .pl-seg, .lang-seg, .ob-go .btn, .lg-act .btn:not(.loading), .a .a-foot .btn.primary:not(.loading)';
   const live = new Map(), ids = new WeakMap(), els = [], files = new Map(); let sent = '', shown = [], late = 0, queued = 0, art = null, lost = 0, lostAt = 0;
+  const ng = (e, on) => { if (e.classList.contains('ng') !== on) e.classList.toggle('ng', on); }; // only on a real change: writing the same class again woke the observer below, which ran sync on every frame for ever (24-12)
   const load = src => { if (!files.has(src)) { if (files.size > 60) files.clear(); const i = new Image(); i.src = src; files.set(src, i.decode().then(() => i)); } return files.get(src); };
   const scroller = e => { for (let a = e, stuck = false; a && a !== device; a = a.parentElement) { const s = getComputedStyle(a); if (stuck ||= /sticky|fixed/.test(s.position)) return null; if (a !== e && /auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 2) return a; } return null; };
   // what the control holds, without its glass: icons, photo, badge and text, as one picture at 3x
   const paint = async (nodes, box) => {
-    const c = Object.assign(document.createElement('canvas'), { width: Math.round(box.width * 3), height: Math.round(box.height * 3) }), g = c.getContext('2d'); g.scale(3, 3); g.translate(-box.x, -box.y);
+    const away = !nodes[0]?.closest('.screen.active, .tabbar'); /* drawn ahead: the whole page is hidden, not this part of it */ const c = Object.assign(document.createElement('canvas'), { width: Math.round(box.width * 3), height: Math.round(box.height * 3) }), g = c.getContext('2d'); g.scale(3, 3); g.translate(-box.x, -box.y);
     const at = nodes.map(n => { const c = getComputedStyle(n), s = { getPropertyValue: k => s[k] }, q = document.createRange(); for (const k of ['visibility', 'transform', 'color', 'opacity', 'backgroundImage', 'backgroundColor', 'borderTopLeftRadius', 'backgroundSize', 'backgroundPosition', 'fontWeight', 'fontSize', 'fontFamily', 'direction']) s[k] = c[k]; for (const k of ['--icon-accent', '--sabapay']) s[k] = c.getPropertyValue(k); /* a copy: the style itself follows the page, and the chosen side came out in the other side's colour */ return [n, s, n.getBoundingClientRect(), [...n.childNodes].map(t => t.nodeType === 3 && t.data.trim() ? (q.selectNodeContents(t), q.getBoundingClientRect()) : null)]; }); // all places at one moment: the page may move while pictures load
     for (const [n, s, r, texts] of at) {
-      if (!r.width || s.visibility === 'hidden') continue;
+      if (!r.width || !away && s.visibility === 'hidden') continue;
       if (n.localName === 'svg') {
         const u = $('use', n); if (!u) continue;
         const d = art.getElementById(u.getAttribute('href').split('#')[1]), accent = s.getPropertyValue('--icon-accent').trim() || s.color;
@@ -1744,19 +1745,19 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     queued = 0; const now = performance.now(), pulled = $('#homeScroll.pulling'), items = [], coming = now - (current?.came || 0) < 420, slide = coming ? new DOMMatrix(getComputedStyle(current).transform).m41 : 0; // a page slides in: its controls are sent to where they will stand
     const want = new Set(window.loader?.on || document.hidden || device.matches('.locked, .veil, .swiping') || $('.sheet-out') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current).filter(e => !(pulled?.contains(e) && !e.closest('.home-top')))); // pulled down to refresh: the page moves its own
     for (const e of live.keys()) if (!want.has(e)) live.delete(e);
-    for (const e of $$('.ng')) if (!live.has(e) && (current.contains(e) || device.matches('.swiping'))) e.classList.remove('ng'); // on a page that is leaving, ours stay hidden
+    for (const e of $$('.ng')) if (!live.has(e) && (current.contains(e) || device.matches('.swiping'))) ng(e, false); // on a page that is leaving, ours stay hidden
     for (const e of want) {
       const r = e.getBoundingClientRect(), css = getComputedStyle(e), sc = scroller(e), box = [r.x - slide, r.y + (sc?.scrollTop || 0), r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { box: null, since: -1e4, on: 0, key: '', img: null }; live.set(e, s);
       const free = r.width && css.visibility !== 'hidden' && !e.disabled && (sc ? (r.y > 150 || sc.scrollTop <= 0) /* the header covers ours, not Apple's */ && (!lost || lost < 9 && now - lostAt > 120) : e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
       if (!s.box || box.some((v, i) => Math.abs(v - s.box[i]) >= 1)) { if (s.box && !coming) s.since = now; s.box = box; }
-      if (!free || now - s.since < 200) { s.on = 0; e.classList.remove('ng'); continue; } // resting, and nothing over it
+      if (!free || now - s.since < 200) { s.on = 0; ng(e, false); continue; } // resting, and nothing over it
       const key = look(e), dark = css.colorScheme === 'dark';
       if (key !== s.key) { s.key = key; const use = img => { if (s.key === key) { s.img = img; s.dark = dark; } }; // the glass turns dark or light together with its picture
         let now = true; picture(e, key, img => { use(img); if (!now) sync(); }); now = false; }
       if (!s.img) continue;
       if (!ids.has(e)) ids.set(e, els.push(e) - 1);
-      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), pair: !!e.closest('.ob-go'), apple: e.matches('.pl-seg'), kyc: e.dataset.kyc || '', at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
-      if (!s.on) s.on = now; if (coming || now - s.on > 120) e.classList.add('ng'); // Apple's is whole before ours goes
+      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), pair: !!e.closest('.ob-go'), kyc: e.dataset.kyc || '', at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
+      if (!s.on) s.on = now; if (coming || now - s.on > 120) ng(e, true); // Apple's is whole before ours goes
     }
     const msg = JSON.stringify(items); if (msg === sent) return; sent = msg; clearTimeout(late);
     const post = () => { shown = items.map(i => i.id); native.postMessage(items); }, back = shown.some(id => current.contains(els[id]) && !items.some(i => i.id === id)); // ours come back on this page: they are whole before Apple's go
