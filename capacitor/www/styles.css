@@ -1974,3 +1974,25 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 .splash .demo-tag { position: absolute; inset-inline: 0; top: calc(50% + 58px); color: rgba(255,255,255,.82); animation: fadeUp .6s 2.6s both; } .lg .lg-logo { margin-bottom: 0 !important; } .lg .demo-tag { margin: 13px 0 27px; } .device.kb .lg .demo-tag { display: none; }
 @media (max-height: 700px) { .lg .demo-tag { margin: 9px 0 12px; font-size: 10px !important; } } @media (prefers-reduced-motion: reduce) { .splash .demo-tag { animation: none; } }
 @media (max-height: 700px) { .fs-big .lg .demo-tag { display: none; } .fs-big .lg .lg-logo { margin-bottom: 14px !important; } }
+
+/* ===== is the account verified? (user 24-12) ===== */
+.pp-n { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.2; white-space: nowrap; }
+.pp-n > span { display: flex; align-items: center; gap: 5px; }
+.pp-n .pp-ok { width: 17px; height: 17px; --icon-accent: var(--gold-300); } .pp-n .pp-ok[hidden], .pp-n small[hidden] { display: none; }
+.profile-pill:has(.pp-ok:not([hidden])) { gap: 6px; font-size: 16px; } /* the sign takes its room from the largest text, not from the buttons */
+.home-head .profile-pill, .pp-n, .pp-n > span { min-width: 0; } .pp-n b { overflow: hidden; text-overflow: ellipsis; } .home-head .head-end, .profile-pill > :not(.pp-n), .pp-n svg { flex: none; } /* a long name is cut, the buttons stay */
+.pp-n small { display: flex; align-items: center; gap: 4px; font-size: calc(12px * min(var(--fs, 1), 1.15)); font-weight: 400; }
+.pp-n small svg.i { width: 13px; height: 13px; --icon-accent: var(--gold-300); }
+.hd-light .pp-n svg.i { --icon-accent: var(--gold); }
+.kyc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; background: rgba(192,152,51,.16); color: var(--text); font-size: calc(14px * var(--fs, 1)); }
+.kyc-chip svg.i { width: 18px; height: 18px; color: var(--icon, var(--teal)); --icon-accent: var(--gold); }
+.kyc-chip.redo { background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--warn); } .kyc-chip.redo svg.i { color: var(--warn); --icon-accent: var(--warn); }
+.kyc { margin-top: 18px; padding: 18px 16px 16px; border-radius: 18px; background: var(--bg-surface); } .kyc[hidden] { display: none; }
+.kyc h3 { margin: 0; font-size: calc(17px * var(--fs, 1)); font-weight: 500; } .kyc p { margin: 4px 0 0; font-size: calc(14px * var(--fs, 1)); line-height: 1.55; color: var(--text-2); }
+.kyc ol { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 0; padding: 0; }
+.kyc li { font-size: calc(13px * var(--fs, 1)); line-height: 1.35; color: var(--text-2); } .kyc li::before { content: ""; display: block; height: 5px; margin-bottom: 7px; border-radius: 5px; background: var(--border, #DDE6E8); }
+.kyc li.done::before { background: var(--teal); } .device[data-theme="dark"] .kyc li.done::before { background: #6CC3CF; }
+.kyc li.now { color: var(--text); } .kyc li.now::before { background: linear-gradient(to var(--kyc-end, right), var(--gold) 45%, var(--border, #DDE6E8) 45%); } .device[dir="rtl"] .kyc { --kyc-end: left; }
+.kyc li.bad { color: var(--warn); } .kyc li.bad::before { background: var(--warn); }
+.kyc .btn { margin-top: 16px; }
+.reg.redo :is(.steps, .step-of) { visibility: hidden; }

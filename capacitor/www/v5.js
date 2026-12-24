@@ -284,9 +284,29 @@ function newDevice() { // phone, PIN and the message code, asked once per phone;
   notify('sec', ['device', 'دخول من جهاز جديد', 'لم تكن أنت؟ أوقف المحفظة.'], null, 'لم أكن أنا، أوقف المحفظة'); enterWallet();
 }
 
+/* ---------- is the account verified? next to the name on home, with the next step in the account page (user 24-12) ----------
+   review: the ID was sent, the bank is looking at it. redo: the bank asks for new photos. ok: verified. The bank's server decides; what a wallet may do before "ok" is the bank's rule too */
+const KYC = {
+  review: ['غير موثّق بعد', 'clock', 'نراجع بياناتك', 'وصلتنا صور هويتك. سنبلغك عند انتهاء المراجعة.', 'done done now'],
+  redo: ['أكمل التوثيق', 'warning', 'نحتاج صوراً أوضح لهويتك', 'أعد تصويرها لنكمل توثيق حسابك.', 'done bad todo'],
+  ok: ['حساب موثّق', 'check-circle'] };
+var kyc = {
+  at() { const s = store5.get('sw-kyc', {}).s; return KYC[s] ? s : 'ok'; },
+  set(s, n = store5.get('sw-kyc', {}).n) { store5.set('sw-kyc', { s, n }); this.draw(); },
+  login(n) { const k = store5.get('sw-kyc', {}); if (k.n && n && k.n !== n) { localStorage.removeItem('sw-kyc'); this.draw(); } }, // another wallet
+  draw() {
+    const s = this.at(), [t, ic, h, p, bar] = KYC[s], ok = s === 'ok';
+    $('#homeOk').toggleAttribute('hidden', !ok); $('#homeKyc').hidden = ok; $('#homeKyc').innerHTML = ok ? '' : icon(ic) + t; $('#homeMe').setAttribute('aria-label', ok ? 'حسابي، موثّق' : s === 'redo' ? 'حسابي، أكمل التوثيق' : 'حسابي، غير موثّق بعد');
+    $('#kycChip').className = 'kyc-chip ' + s; $('#kycChip').innerHTML = `${icon(ic)}<span>${t}</span>`; $('#demoKyc').value = s;
+    $('#kycCard').hidden = ok; $('#kycCard').innerHTML = ok ? '' : `<h3>${h}</h3><p>${p}</p><ol>${['بياناتك', 'صور الهوية', 'مراجعة البنك'].map((x, i) => `<li class="${bar.split(' ')[i]}"><span>${x}</span></li>`).join('')}</ol>${s === 'redo' ? act('kycRedo', 'إعادة تصوير الهوية', 'primary', 'camera') : ''}`;
+    onSheet('kycRedo', () => { reg.redo = true; idPics.clear(); go('register'); }); }
+};
+$('#demoKyc').addEventListener('change', e => { const v = e.target.value; kyc.set(v); notify('sec', v === 'ok' ? ['check-circle', 'تم توثيق حسابك', 'شكراً لك. راجعنا هويتك واكتمل التوثيق.'] : v === 'redo' ? ['warning', 'نحتاج صوراً أوضح لهويتك', 'افتح حسابي وأعد تصويرها.'] : ['clock', 'نراجع بياناتك', 'سنبلغك عند انتهاء المراجعة.']); });
+kyc.draw();
+
 /* ---------- opening an account: what was typed is kept, then read once more before sending ---------- */
 const REG = ['rName', 'rDob', 'rNat', 'rType', 'rIssue', 'rExp', 'rAddr', 'rRef']; // not the ID number: it is never left on the phone
-const keepReg = () => store5.set('sw-reg', { n: digits(), step: reg.step, sex: $('.reg .seg [aria-checked="true"]')?.dataset.v || '', v: REG.map(i => $('#' + i).value) });
+const keepReg = () => current !== screens.register || reg.redo || store5.set('sw-reg', { n: digits(), step: reg.step, sex: $('.reg .seg [aria-checked="true"]')?.dataset.v || '', v: REG.map(i => $('#' + i).value) });
 screens.register.addEventListener('input', keepReg); screens.register.addEventListener('click', () => setTimeout(keepReg));
 function resumeReg() {
   const r = store5.get('sw-reg', null); if (r && r.n !== digits()) { // another number, another person: nothing of the first one shows

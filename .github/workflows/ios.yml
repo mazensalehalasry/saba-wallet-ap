@@ -30,12 +30,13 @@ jobs:
       - run: mkdir -p journeys && cp icon-looks/*.png journeys/ 2> /dev/null || true
       - name: Five journeys with real touches, on video
         timeout-minutes: 25
+        env: { JOURNEYS: "${{ github.event_name == 'push' && 'short' || 'full' }}" }
         run: sh ios-journeys.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'journeys-${{ matrix.mac }}', path: capacitor/journeys, if-no-files-found: ignore }
       - name: Prove Apple's glass on an iOS 26 simulator
-        if: success() || failure()
+        if: (success() || failure()) && github.event_name != 'push' # it passed (24-12); start the workflow by hand to repeat it
         run: sh ios-glass-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
@@ -44,7 +45,7 @@ jobs:
     needs: ipa
     if: always()
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } }
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5

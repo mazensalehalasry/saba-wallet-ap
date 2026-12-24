@@ -23,11 +23,11 @@ const onEnter = {
     const seen = localStorage.getItem('sw-seen'); // the same speed on every open (user 24-12)
     splashTimer = setTimeout(() => { if (current !== screens.splash) return; if (!seen) return go('onboarding'); signinReturning(); if (quick.on('bio') && !bioStale()) setTimeout(() => $('#sheetWrap').hidden && !flow.in && faceId(), 450); }, 3700); },
   onboarding() { setSlide(0); },
-  signin() { flow.in = false; localStorage.setItem('sw-seen', '1'); /* onboarding only on the first open */ flow.guest = false; loginPin.value = ''; if (loginPin.type === 'text') $('#loginEye').click(); pinErr(''); if (!phone.value && flow.mode === 'login') { phone.value = localStorage.getItem('sw-phone') || ''; phone.dispatchEvent(new Event('input')); } if (flow.mode === 'signup') setTimeout(() => phone.focus(), 350); tries.paint(); },
+  signin() { flow.in = reg.redo = false; localStorage.setItem('sw-seen', '1'); /* onboarding only on the first open */ flow.guest = false; loginPin.value = ''; if (loginPin.type === 'text') $('#loginEye').click(); pinErr(''); if (!phone.value && flow.mode === 'login') { phone.value = localStorage.getItem('sw-phone') || ''; phone.dispatchEvent(new Event('input')); } if (flow.mode === 'signup') setTimeout(() => phone.focus(), 350); tries.paint(); },
   otp() { otp.reset(); $('#otpChange').hidden = !['login', 'signup'].includes(flow.mode); },
   pin() { pin.reset(); $('#pinBack').hidden = !['change', 'reset'].includes(flow.mode); },
   unlock() { flow.in = false; unlock.reset(); $('.kp-bio', screens.unlock).style.visibility = quick.on('bio') ? '' : 'hidden'; },
-  register() { resumeReg(); },
+  register() { reg.redo ? reg.show(3) : resumeReg(); },
   forgot() { $$('#forgotForm .f').forEach(f => f.classList.remove('err')); },
   bio() { $('#bioArt').classList.remove('done'); },
   home() { flow.guest = false; if (!flow.in) { stack.cover(true); loadList(); } /* every login starts with the balance hidden */ flow.in = true; localStorage.setItem('sw-user', DEMO_WALLET); /* remember this wallet on the device (sample number) */ stack.layout(false); if (flow.notice) { flow.notice = false; setTimeout(securityNotice, 450); } }
@@ -220,6 +220,7 @@ $('#loginForm').addEventListener('submit', e => { e.preventDefault();
   go('otp');
   }); });
 function enterWallet() {
+  if (flow.mode === 'login') kyc.login(digits());
   const q = flow.quick; flow.quick = null; const first = !localStorage.getItem('sw-tour'); flow.notice = !q && !first; // the security notice waits for the next login when the popup was just shown
   localStorage.setItem('sw-asked', '1');
   if (q && (q.bio || q.pin)) { quick.bio(q.bio); quick.set('pin', q.pin); toast('تم تفعيل الدخول السريع.'); }
@@ -406,8 +407,8 @@ const reg = {
     this.step = n;
     $$('.reg-step').forEach(s => s.hidden = +s.dataset.step !== n);
     $$('.steps span').forEach((s, i) => s.classList.toggle('on', i < n));
-    $('#stepOf').textContent = `${Math.min(n, 4)}/4`; if (n === 3) idPics.draw(); if (n === 5) drawReview();
-    $('#regNext').textContent = n === 5 ? 'إنشاء محفظتي' : n === 4 ? 'مراجعة البيانات' : 'متابعة';
+    $('#stepOf').textContent = `${Math.min(n, 4)}/4`; screens.register.classList.toggle('redo', !!this.redo); if (n === 3) idPics.draw(); if (n === 5) drawReview();
+    $('#regNext').textContent = this.redo ? 'إرسال الصور' : n === 5 ? 'إنشاء محفظتي' : n === 4 ? 'مراجعة البيانات' : 'متابعة';
     $('#regBody').scrollTop = 0;
   },
   rules: {
@@ -419,11 +420,12 @@ const reg = {
 };
 $('#regNext').addEventListener('click', e => {
   const s = $(`.reg-step[data-step="${reg.step}"]`);
+  if (reg.redo) return check(s, reg.rules[3]()) && (net.off ? noInternet() : busy(e.currentTarget, 800, () => { reg.redo = false; idPics.clear(); kyc.set('review'); go('profile'); toast('وصلتنا الصور. سنبلغك عند انتهاء المراجعة.'); }));
   if (reg.step < 5) return check(s, reg.rules[reg.step](s)) && reg.show(reg.step + 1);
   if (net.off) return noInternet();
-  busy(e.currentTarget, 800, () => { localStorage.removeItem('sw-reg'); idPics.clear(); go('pin'); });
+  busy(e.currentTarget, 800, () => { localStorage.removeItem('sw-reg'); idPics.clear(); kyc.set('review', digits()); go('pin'); });
 });
-$('#regBack').addEventListener('click', () => reg.step > 1 ? reg.show(reg.step - 1) : go('signin'));
+$('#regBack').addEventListener('click', () => reg.redo ? (reg.redo = false, idPics.clear(), go('profile')) : reg.step > 1 ? reg.show(reg.step - 1) : go('signin'));
 $$('.seg').forEach(g => g.addEventListener('click', e => {
   const b = e.target.closest('[role=radio]'); if (!b) return;
   $$('[role=radio]', g).forEach(x => x.setAttribute('aria-checked', x === b));
@@ -1920,7 +1922,7 @@ window.Capacitor?.Plugins?.App?.addListener('backButton', androidBack);
   const EDGE = 26; let s = null;
   // the page the back button leads to; none when it only steps back inside the same page
   const target = b => screens[b.dataset.go ? (b.dataset.go === 'home' && flow.guest ? 'signin' : b.dataset.go)
-    : { formBack: 'home', brBack: 'store', forgotBack: quick.on('pin') ? 'unlock' : 'signin', otpBack: flow.mode === 'unfreeze' ? 'home' : flow.mode === 'change' ? 'profile' : flow.mode === 'reset' ? 'forgot' : 'signin', regBack: reg.step > 1 ? '' : 'signin' }[b.id]];
+    : { formBack: 'home', brBack: 'store', forgotBack: quick.on('pin') ? 'unlock' : 'signin', otpBack: flow.mode === 'unfreeze' ? 'home' : flow.mode === 'change' ? 'profile' : flow.mode === 'reset' ? 'forgot' : 'signin', regBack: reg.redo ? 'profile' : reg.step > 1 ? '' : 'signin' }[b.id]];
   const start = (x, y, t) => {
     if (s || BIO !== BIO_SET.ios || lock.on || loader.on || !$('#tour').hidden) return;
     const r = device.getBoundingClientRect(), from = dirX() < 0 ? r.right - x : x - r.left; if (from < 0 || from > EDGE * r.width / device.offsetWidth) return;

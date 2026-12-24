@@ -1,5 +1,6 @@
 #!/bin/sh
 # CI only: five journeys with real touches on an iOS 26 simulator, light then dark, on video (user 24-12). Run after ios-glass.sh and "npx cap sync ios",
+# JOURNEYS=short: only what is new or not proven yet; what passed is not repeated on every push (user 24-12). Everything: start the workflow by hand.
 # before ios-glass-test.sh, which changes the app's code. The page is put back at the end.
 export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer
 PAGE=ios/App/App/public/index.html
@@ -30,7 +31,7 @@ cat probe.html >> "$PAGE"
 # who the customer is must be known before the app's own code reads it: the first run waited on the welcome pages (24-12)
 cat > first.html <<'HTML'
 <script>
-(() => { const n = +(localStorage.getItem('jn') || 0); localStorage.setItem('jn', n + 1); const set = { 'sw-tour': 1, 'sw-asked': 1, 'sw-ntf-asked': 1, 'sw-seen': 1, 'sw-user': '77123412', 'sw-phone': '77 12 34 12', 'sw-lang': 'ar', 'sw-theme': n % 2 ? 'dark' : 'light' };
+(() => { const n = +(localStorage.getItem('jn') || 0); localStorage.setItem('jn', n + 1); const set = { 'sw-tour': 1, 'sw-asked': 1, 'sw-ntf-asked': 1, 'sw-seen': 1, 'sw-user': '77123412', 'sw-phone': '77 12 34 12', 'sw-lang': 'ar', 'sw-kyc': '{"s":"review"}', 'sw-theme': n % 2 ? 'dark' : 'light' };
   for (const k in set) localStorage.setItem(k, set[k]); })();
 </script>
 HTML
@@ -42,6 +43,7 @@ import XCTest
 final class Journeys: XCTestCase {
     let app = XCUIApplication(), zero = Date()
     var theme = "", bad: [String] = []
+    let full = true
 
     func say(_ s: String) { // on the computer's own disk: the simulator shares it
         print(s)
@@ -96,12 +98,13 @@ final class Journeys: XCTestCase {
         check(until(90) { page()["at"] == "signin" }, "the app opens", String(format: "%.1f s", Date().timeIntervalSince(t)))
         rest(1); check(page()["theme"] == name, "theme", page()["theme"] ?? "-")
 
-        // the front door of 5.5: Apple's glass under the finger
+        if full { // the front door of 5.5: Apple's glass under the finger
         spot(7, 567).tap(); check(until(10) { page()["at"] == "onboarding" }, "the front door"); rest(1.4)
         let l = box("slider"); check(l.width > 100, "its glass is up")
         spot(l.minX + l.width / 2, l.midY).tap(); check(until(6) { page()["lang"] == "fr" }, "the language slider: a tap"); rest(1)
         spot(l.minX + l.width / 2, l.midY).press(forDuration: 0.1, thenDragTo: spot(l.minX + l.width * 0.17, l.midY), withVelocity: .slow, thenHoldForDuration: 0.3); check(until(6) { page()["lang"] == "ar" }, "the language slider: a drag"); rest(1)
         tap("in"); check(until(10) { page()["at"] == "signin" }, "the glass button opens sign in"); rest(1)
+        }
 
         mark("2-login")
         tap("pin"); check(until(20) { keys }, "keyboard on sign in"); rest(1)
@@ -110,20 +113,23 @@ final class Journeys: XCTestCase {
         check(until(30) { page()["at"] == "home" }, "home opens")
         if until(4, { page()["sheet"] == "true" }) { rest(0.6); spot(7, 607).tap() } // the safety notice after signing in: it stood over the page in the first runs, and nothing under it was tested
         check(until(6) { page()["sheet"] == "false" }, "nothing stands over home"); rest(1.6); mark("2c-home")
+        if full {
         let head = CGRect(x: 0, y: 48, width: app.frame.width, height: 64)
         check(changes(head, for: 10) == 0, "nothing flickers in the header for 10 s")
         spot(7, 487).tap() // count from here
         pull(200, 700, 250, .fast); rest(0.6); pull(200, 250, 760, .fast); rest(0.3); pull(200, 300, 760, .fast); rest(2)
         check(changes(head, for: 3) == 0, "nothing flickers after a quick scroll", "toggles=\(page()["toggles"] ?? "-")")
+        }
 
         // the finger may start anywhere above the tab bar (Mazen, 24-12: the lower third did not scroll on the phone)
         for (dotY, from) in [(CGFloat(487), 0), (CGFloat(527), 420)] {
             var moved: [String] = [], stuck: [Int] = []
             for y in stride(from: 780, through: 360, by: -60) {
-                spot(7, dotY).tap(); rest(0.5)
-                let a = Int(page()["top"] ?? "") ?? -1
-                pull(250, CGFloat(y), CGFloat(y) - 180, .default); rest(1.1)
-                let d = (Int(page()["top"] ?? "") ?? -1) - a
+                let top = { Int(page()["top"] ?? "") ?? -999 }
+                spot(7, dotY).tap(); rest(0.5); _ = until(6) { abs(top() - from) < 4 } // the page tells its place a little late on a slow Mac: 24-12 it was read before it had moved
+                let a = top()
+                pull(250, CGFloat(y), CGFloat(y) - 180, .default); rest(1.1); _ = until(4) { top() - a >= 90 }
+                let d = top() - a
                 moved.append("\(y):\(d)"); if d < 90 { stuck.append(y) }
                 if page()["at"] != "home" { moved.append("left home to \(page()["at"] ?? "-")"); break }
             }
@@ -131,6 +137,7 @@ final class Journeys: XCTestCase {
         }
         spot(7, 487).tap(); rest(0.6)
 
+        if !full { return end() }
         mark("3-refresh")
         pull(200, 330, 560, .slow, hold: 0.6); rest(5)
         check(page()["at"] == "home", "still home after the refresh")
@@ -170,6 +177,7 @@ final class Journeys: XCTestCase {
 }
 SWIFT
 
+[ "$JOURNEYS" != short ] || sed -i '' 's/let full = true/let full = false/' ios/App/Journeys/Journeys.swift
 cat > journeys.rb <<'RUBY'
 require 'xcodeproj'
 p = Xcodeproj::Project.open('ios/App/App.xcodeproj')
