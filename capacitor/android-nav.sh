@@ -25,6 +25,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        forgetPhotos();
         turn(getResources().getConfiguration());
         WebView web = getBridge().getWebView();
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false); // no grey veil: the page colours that strip
@@ -50,6 +51,12 @@ public class MainActivity extends BridgeActivity {
     public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); turn(c); }
 
     private void tell(WebView web) { web.evaluateJavascript("window.navInset && navInset(" + nav + ")", null); }
+
+    @JavascriptInterface
+    public void forgetPhotos() { // the camera's own copies (Capacitor names them JPEG_...): the ID is not kept on the phone
+        java.io.File[] all = { getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), getCacheDir() };
+        for (java.io.File d : all) { java.io.File[] f = d == null ? null : d.listFiles((x, n) -> n.startsWith("JPEG_")); if (f != null) for (java.io.File p : f) p.delete(); }
+    }
 
     @JavascriptInterface
     public void lightStrip(boolean light) { // dark buttons on a light strip, white ones on a dark strip

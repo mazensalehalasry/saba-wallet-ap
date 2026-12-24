@@ -28,9 +28,9 @@ const onEnter = {
   pin() { pin.reset(); $('#pinBack').hidden = !['change', 'reset'].includes(flow.mode); },
   unlock() { flow.in = false; unlock.reset(); $('.kp-bio', screens.unlock).style.visibility = quick.on('bio') ? '' : 'hidden'; },
   register() { reg.redo ? reg.show(3) : resumeReg(); },
-  forgot() { $$('#forgotForm .f').forEach(f => f.classList.remove('err')); },
+  forgot() { $('#fId').value = $('#fDob').value = ''; $$('#forgotForm .f').forEach(f => f.classList.remove('err')); },
   bio() { $('#bioArt').classList.remove('done'); },
-  home() { flow.guest = false; if (!flow.in) { stack.cover(true); loadList(); } /* every login starts with the balance hidden */ flow.in = true; localStorage.setItem('sw-user', DEMO_WALLET); /* remember this wallet on the device (sample number) */ stack.layout(false); if (flow.notice) { flow.notice = false; setTimeout(securityNotice, 450); } }
+  home() { flow.guest = false; if (!flow.in) { stack.cover(true); loadList(); if (flow.mode === 'signup') flow.me = digits() || flow.me; localStorage.setItem('sw-me', flow.me); /* biometrics open the last wallet, so its state too */ showAvatar(); kyc.draw(); } /* every login starts with the balance hidden */ flow.in = true; localStorage.setItem('sw-user', DEMO_WALLET); /* remember this wallet on the device (sample number) */ stack.layout(false); if (flow.notice) { flow.notice = false; setTimeout(securityNotice, 450); } }
 };
 
 // review controls
@@ -122,7 +122,7 @@ const tries = {
       <button class="btn primary" type="button" data-sheet="forgot">إعادة تعيين الرمز</button><a class="btn secondary" href="tel:6666">${icon('phone')}اتصل بالدعم</a>`);
   }
 };
-const flow = { mode: 'login', notice: false, guest: false, in: false };     // mode: login | signup | reset
+const flow = { mode: 'login', notice: false, guest: false, in: false, me: localStorage.getItem('sw-me') || '77123412' };     // mode: login | signup | reset
 const icon = n => `<svg class="i"><use href="assets/icons.svg#${n}"/></svg>`;
 
 // quick login is opt-in (user 23-12): 'bio' and 'pin' are only on after the customer agrees in the popup or in the profile
@@ -221,7 +221,7 @@ $('#loginForm').addEventListener('submit', e => { e.preventDefault();
   go('otp');
   }); });
 function enterWallet() {
-  if (flow.mode === 'login') kyc.login(digits());
+  if (flow.mode === 'login') flow.me = digits() || flow.me; // whose wallet: the number that was typed
   const q = flow.quick; flow.quick = null; const first = !localStorage.getItem('sw-tour'); flow.notice = !q && !first; // the security notice waits for the next login when the popup was just shown
   localStorage.setItem('sw-asked', '1');
   if (q && (q.bio || q.pin)) { quick.bio(q.bio); quick.set('pin', q.pin); toast('تم تفعيل الدخول السريع.'); }
@@ -323,7 +323,7 @@ const otp = {
     const tick = () => { el.innerHTML = n > 0 ? `إعادة الإرسال بعد 0:${String(n).padStart(2, '0')}` : '<button class="link" type="button" id="resend">إعادة إرسال الرمز</button>'; n--; if (n < -1) clearInterval(this.timer); };
     tick(); this.timer = setInterval(tick, 1000); }
 };
-document.addEventListener('click', e => { if (e.target.id === 'resend') { otp.count(45); toast('أرسلنا رمزاً جديداً.'); } });
+document.addEventListener('click', e => { if (e.target.id === 'resend') { if (net.off) return noInternet(false); otp.count(45); toast('أرسلنا رمزاً جديداً.'); } });
 
 const pin = {
   v: '', first: null, miss: 0,
@@ -337,7 +337,8 @@ const pin = {
       const no = !this.first && (easyPin(this.v) ? 'اختر رمزاً أصعب. الأرقام المتكررة أو المتتالية سهلة التخمين.' : ['reset', 'change'].includes(flow.mode) && this.v === DEMO_PIN ? 'هذا رمزك الحالي. اختر رمزاً مختلفاً.' : '');
       if (no) this.shake(no);
       else if (!this.first) { this.first = this.v; this.v = ''; this.title(); this.draw(); }
-      else if (this.first === this.v) { DEMO_PIN = this.v; localStorage.setItem('sw-pin', this.v); tries.clear(); if (flow.mode === 'reset') { localStorage.setItem('sw-bio-pin', '1'); /* the new PIN once, then biometrics again */ const known = localStorage.getItem('sw-user') === DEMO_WALLET; localStorage.setItem('sw-user', DEMO_WALLET); /* the code and the new PIN prove this phone: no second code at login */ signinReturning(); toast('تم تغيير رمزك السري. أدخل الرمز الجديد.'); notify('sec', ['lock', 'تغيّر رمزك السري', 'لم تكن أنت؟ أوقف المحفظة.'], null, true); if (!known) notify('sec', ['device', 'دخول من جهاز جديد', 'لم تكن أنت؟ أوقف المحفظة.'], null, 'لم أكن أنا، أوقف المحفظة'); } else if (flow.mode === 'change') { setMode('login'); go('profile'); toast('تم تغيير رمزك السري.'); notify('sec', ['lock', 'تغيّر رمزك السري', 'لم تكن أنت؟ أوقف المحفظة.'], null, true); } else askQuick(enterWallet); }
+      else if (this.first === this.v && net.off) { this.v = ''; this.draw(); noInternet(false); }
+      else if (this.first === this.v) { DEMO_PIN = this.v; localStorage.setItem('sw-pin', this.v); tries.clear(); if (flow.mode === 'reset') { localStorage.setItem('sw-bio-pin', '1'); /* the new PIN once, then biometrics again */ const known = localStorage.getItem('sw-user') === DEMO_WALLET; localStorage.setItem('sw-user', DEMO_WALLET); flow.me = DEMO_WALLET; /* the code and the new PIN prove this phone: no second code at login */ signinReturning(); toast('تم تغيير رمزك السري. أدخل الرمز الجديد.'); notify('sec', ['lock', 'تغيّر رمزك السري', 'لم تكن أنت؟ أوقف المحفظة.'], null, true); if (!known) notify('sec', ['device', 'دخول من جهاز جديد', 'لم تكن أنت؟ أوقف المحفظة.'], null, 'لم أكن أنا، أوقف المحفظة'); } else if (flow.mode === 'change') { setMode('login'); go('profile'); toast('تم تغيير رمزك السري.'); notify('sec', ['lock', 'تغيّر رمزك السري', 'لم تكن أنت؟ أوقف المحفظة.'], null, true); } else askQuick(enterWallet); }
       else { if (++this.miss >= 2) { this.first = null; this.miss = 0; } this.shake(this.first ? 'الرمزان غير متطابقين. أعد التأكيد.' : 'الرمزان غير متطابقين. ابدأ من جديد.'); } // the confirmation again, from the start after two misses
     }, 180); },
   shake(t) { buzz(false); $('#pinErr').textContent = t; $('#pinErr').hidden = false; $('#pinDots').classList.add('shake'); setTimeout(() => { $('#pinDots').classList.remove('shake'); this.v = ''; this.title(); this.draw(); }, 450); },
@@ -389,7 +390,7 @@ function check(scope, rules) {
     f.classList.toggle('err', !good);
     if (!good && !first) first = f;
   }
-  if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); $('input, button, select', first)?.focus({ preventScroll: true }); }
+  if (first) { const m = first.offsetHeight > 300 && $('.f-err', first); /* a tall list: its message is what must be seen */ (m || first).scrollIntoView({ block: m ? 'end' : 'center', behavior: 'smooth' }); $('input, button, select', first)?.focus({ preventScroll: true }); }
   return !first;
 }
 $$('.f input, .f select').forEach(el => el.addEventListener('input', () => el.closest('.f').classList.remove('err')));
@@ -423,10 +424,10 @@ const reg = {
 };
 $('#regNext').addEventListener('click', e => {
   const s = $(`.reg-step[data-step="${reg.step}"]`);
-  if (reg.redo) return check(s, reg.rules[3]()) && (net.off ? noInternet() : busy(e.currentTarget, 800, () => { reg.redo = false; idPics.clear(); kyc.set('review'); go('profile'); toast('وصلتنا الصور. سنبلغك عند انتهاء المراجعة.'); }));
+  if (reg.redo) return check(s, reg.rules[3]()) && (net.off ? noInternet(false) : busy(e.currentTarget, 800, () => { if (current !== screens.register || !reg.redo) return; if (net.off) return noInternet(false); reg.redo = false; idPics.clear(); kyc.sent(); go('profile'); toast('وصلتنا الصور. سنبلغك عند انتهاء المراجعة.'); }));
   if (reg.step < 5) return check(s, reg.rules[reg.step](s)) && reg.show(reg.step + 1);
-  if (net.off) return noInternet();
-  busy(e.currentTarget, 800, () => { localStorage.removeItem('sw-reg'); idPics.clear(); kyc.set('review', digits()); go('pin'); });
+  if (net.off) return noInternet(false);
+  busy(e.currentTarget, 800, () => { if (current !== screens.register || reg.step !== 5) return; if (net.off) return noInternet(false); store5.set('sw-kyc-doc', { ...store5.get('sw-kyc-doc', {}), [digits()]: $('#rType').selectedIndex }); /* card or passport: new photos ask for the same */ wipeReg(); kyc.sent(digits()); go('pin'); });
 });
 $('#regBack').addEventListener('click', () => reg.redo ? (reg.redo = false, idPics.clear(), go('profile')) : reg.step > 1 ? reg.show(reg.step - 1) : go('signin'));
 $$('.seg').forEach(g => g.addEventListener('click', e => {
@@ -1206,14 +1207,16 @@ $('#notifList').addEventListener('click', e => { const li = e.target.closest('li
 /* notification content (user 22-12): sample data only; the first notification carries a full demo with its transfer details */
 function openNotif(n) {
   if (n.ask) return incoming(n);
-  const h = HIST[n[5]], from = h === HIST0; // only the received transfer has a sender
+  const h = HIST[n[5]], from = h === HIST0, redo = n[1] === KYC.redo[2] && kyc.at() === 'redo'; // only the received transfer has a sender
   sheet(`<div class="nt-head">${icon(n[0])}<small>${n[3]}</small></div>
     <h2 id="sheetTitle" class="nt-title">${n[1]}</h2><p class="nt-body">${n[2]}</p>
     ${h ? `<dl class="rc-rows nt-rows">${from ? `<div><dt>من</dt><dd>س. ع. · <bdi dir="ltr">77 •• •• 48</bdi></dd></div>` : ''}<div><dt>المبلغ</dt><dd>${money(...h[2].split(' '))}</dd></div><div><dt>${from ? 'إلى حساب' : 'من حساب'}</dt><dd>${h[2].endsWith('USD') ? 'حساب الدولار' : 'الحساب الرئيسي'}</dd></div><div><dt>رقم العملية</dt><dd><bdi dir="ltr">${opRef(n[5])}</bdi></dd></div></dl>
     <button class="btn primary" type="button" id="ntHist" data-op="${n[5]}">عرض في سجل العمليات</button>` : ''}
     ${n[6] ? `<dl class="rc-rows nt-rows"><div><dt>${cardRow(n[6])[0]}</dt><dd>${cardRow(n[6])[1]}</dd></div></dl>${cardBtns(n[6], n[7])}` : ''}
     ${n.stop && !frozen() ? act('ntStop', n.stop === true ? 'إيقاف المحفظة' : n.stop, 'primary', 'lock') : ''}
-    <button class="btn ${h || n[6] || n.stop ? 'ghost' : 'primary'}" type="button" data-sheet="close">إغلاق</button>`);
+    ${redo ? act('ntRedo', 'إعادة تصوير الهوية', 'primary', 'camera') : ''}
+    <button class="btn ${h || n[6] || n.stop || redo ? 'ghost' : 'primary'}" type="button" data-sheet="close">إغلاق</button>`);
+  onSheet('ntRedo', () => { closeSheet(); kyc.redo(); });
 }
 $('#sheetWrap').addEventListener('click', e => { const b = e.target.closest('#ntHist'); if (b) { closeSheet(); showOp(b.dataset.op); } });
 function showOp(i) { // open the history on one operation and light it up for a moment (user 23-12)
@@ -1390,8 +1393,9 @@ function amtWords() {
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (e.target.matches('#fAmt, #fFrom')) amtWords(); }));
 
 /* profile photo: kept on the device, shown in every avatar of the user */
+const avatarKey = () => 'sw-avatar-' + flow.me; // each wallet its own
 function showAvatar() {
-  const v = localStorage.getItem('sw-avatar'), src = v === 'none' ? '' : v || 'assets/avatars/avatar-1.png'; // sample character until the user picks a photo
+  const v = localStorage.getItem(avatarKey()), src = v === 'none' ? '' : v || 'assets/avatars/avatar-1.png'; // sample character until the user picks a photo
   $$('.avatar.user').forEach(a => { a.classList.toggle('has-photo', !!src); a.style.backgroundImage = src ? `url(${src})` : ''; });
 }
 function pickAvatar(file) {
@@ -1400,7 +1404,7 @@ function pickAvatar(file) {
   img.onload = () => {                                   // square crop, 256 px, so the stored copy stays small
     const s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 256;
     c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
-    try { localStorage.setItem('sw-avatar', c.toDataURL('image/jpeg', .85)); } catch { return toast('تعذّر حفظ الصورة. جرّب صورة أخرى.'); }
+    try { localStorage.setItem(avatarKey(), c.toDataURL('image/jpeg', .85)); } catch { return toast('تعذّر حفظ الصورة. جرّب صورة أخرى.'); }
     URL.revokeObjectURL(img.src); showAvatar(); toast('تم تحديث صورتك.');
   };
   img.onerror = () => toast('تعذّر فتح هذه الصورة.');
@@ -1412,21 +1416,21 @@ $('#avatarEdit').addEventListener('click', () => sheet(`
     <li><button type="button" data-av="cam">${icon('camera')}<span>التقاط صورة</span></button></li>
     <li><button type="button" data-av="lib">${icon('image')}<span>اختيار من المعرض</span></button></li>
     <li><button type="button" data-av="char">${icon('user')}<span>اختيار شخصية</span></button></li>
-    ${localStorage.getItem('sw-avatar') !== 'none' ? `<li><button type="button" data-av="del" class="danger">${icon('trash')}<span>إزالة الصورة</span></button></li>` : ''}
+    ${localStorage.getItem(avatarKey()) !== 'none' ? `<li><button type="button" data-av="del" class="danger">${icon('trash')}<span>إزالة الصورة</span></button></li>` : ''}
   </ul>
   <button class="btn ghost" type="button" data-sheet="close">إلغاء</button>`) || setTimeout(() => document.activeElement?.blur(), 60));
 $('#sheet').addEventListener('click', e => {
   const c = e.target.closest('[data-avc]')?.dataset.avc;
-  if (c) { closeSheet(); localStorage.setItem('sw-avatar', c); showAvatar(); return toast('تم تحديث صورتك.'); }
+  if (c) { closeSheet(); localStorage.setItem(avatarKey(), c); showAvatar(); return toast('تم تحديث صورتك.'); }
   const a = e.target.closest('[data-av]')?.dataset.av; if (!a) return;
   if (a !== 'char') closeSheet();
   if (a === 'cam') $('#avatarCam').click();
   if (a === 'lib') $('#avatarLib').click();
   if (a === 'char') return sheet(`<h2 id="sheetTitle">اختر شخصية</h2>
     <div class="char-grid">${['1.png', '2.svg', '3.svg', '4.svg', '5.svg', '6.svg', '7.svg'].map((f, i) =>
-      `<button type="button" data-avc="assets/avatars/avatar-${f}" aria-label="شخصية ${i + 1}" class="${(localStorage.getItem('sw-avatar') || 'assets/avatars/avatar-1.png').endsWith(f) ? 'on' : ''}"><img src="assets/avatars/avatar-${f}" alt=""></button>`).join('')}</div>
+      `<button type="button" data-avc="assets/avatars/avatar-${f}" aria-label="شخصية ${i + 1}" class="${(localStorage.getItem(avatarKey()) || 'assets/avatars/avatar-1.png').endsWith(f) ? 'on' : ''}"><img src="assets/avatars/avatar-${f}" alt=""></button>`).join('')}</div>
     <button class="btn ghost" type="button" data-sheet="close">إلغاء</button>`) || setTimeout(() => document.activeElement?.blur(), 60);
-  if (a === 'del') { localStorage.setItem('sw-avatar', 'none'); showAvatar(); toast('تمت إزالة الصورة.'); }
+  if (a === 'del') { localStorage.setItem(avatarKey(), 'none'); showAvatar(); toast('تمت إزالة الصورة.'); }
 });
 ['#avatarCam', '#avatarLib'].forEach(id => $(id).addEventListener('change', e => { pickAvatar(e.target.files[0]); e.target.value = ''; }));
 showAvatar();
@@ -1647,7 +1651,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     const key = JSON.stringify(msg); if (key === sent) return; sent = key; native.postMessage(msg);
     clearTimeout(wait); if (under) tabbar.classList.remove('tb-plan'); else wait = setTimeout(() => tabbar.classList.add('tb-plan'), 280); // Apple's bar is whole before ours goes
   };
-  window.nativeTab = i => (i < 0 ? $('.scan', tabbar) : $(Object.values(TABS)[i], tabbar)).click();
+  window.nativeTab = i => !$('#lockWrap').hidden || (i < 0 ? $('.scan', tabbar) : $(Object.values(TABS)[i], tabbar)).click();
   const seen = new MutationObserver(sync); seen.observe(device, { attributes: true, attributeFilter: ['class', 'dir', 'data-theme'] });
   seen.observe(tabbar, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-current', 'aria-label'] }); wraps.forEach(w => seen.observe(w, { attributes: true, attributeFilter: ['hidden'] }));
   addEventListener('resize', sync); device.addEventListener('sheetgone', sync); sync();
@@ -1722,7 +1726,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
     const msg = JSON.stringify(items); if (msg !== sent) { sent = msg; native.postMessage(items); }
   };
   window.nativeGlassLost = () => { lost = true; }; // the app did not find the scrolling view: those controls stay ours
-  window.nativeGlass = (id, part) => part === -2 ? manageQuick(+els[id].dataset.slot) : (part < 0 ? els[id] : $$('button', els[id])[part])?.click();
+  window.nativeGlass = (id, part) => !$('#lockWrap').hidden ? 0 /* locked: nothing moves behind it */ : part === -2 ? manageQuick(+els[id].dataset.slot) : (part < 0 ? els[id] : $$('button', els[id])[part])?.click();
   new MutationObserver(() => { queued ||= requestAnimationFrame(sync); }).observe(device, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'dir', 'data-theme', 'aria-selected', 'aria-pressed'] });
   setInterval(sync, 100);
 })();

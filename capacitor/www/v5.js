@@ -166,7 +166,7 @@ $('#deleteRow').addEventListener('click', () => {
     }
     closeSheet(); pinGate('حذف الحساب', () => { go('profile'); setTimeout(() => {
       sheet(`${sheetHead('trash', 'تأكيد حذف الحساب', 'بعد إرسال الطلب تخرج من التطبيق، ولا يمكنك الدخول بهذا الحساب.', 'err')}${keep}${act('delYes', 'أرسل طلب الحذف', 'ghost danger-txt')}`);
-      onSheet('delYes', () => { if (net.off) return offTell('لم يُرسل الطلب'); ['sw-favs', 'sw-bills', 'sw-report', 'sw-reg'].forEach(k => localStorage.removeItem(k)); FAVS.length = 0; flow.after = () => { quick.clear(); setMode('login'); go('signin'); }; sheet(`${sheetHead('check-circle', 'وصل طلبك', 'سيبلغك البنك بالنتيجة. المدة يحددها البنك.')}<button class="btn primary" type="button" data-sheet="close">حسناً</button>`); });
+      onSheet('delYes', () => { if (net.off) return offTell('لم يُرسل الطلب'); ['sw-favs', 'sw-bills', 'sw-report', 'sw-reg', avatarKey()].forEach(k => localStorage.removeItem(k)); showAvatar(); FAVS.length = 0; flow.after = () => { quick.clear(); setMode('login'); go('signin'); }; sheet(`${sheetHead('check-circle', 'وصل طلبك', 'سيبلغك البنك بالنتيجة. المدة يحددها البنك.')}<button class="btn primary" type="button" data-sheet="close">حسناً</button>`); });
     }, 380); });
   });
 });
@@ -291,18 +291,19 @@ const KYC = {
   redo: ['أكمل التوثيق', 'warning', 'نحتاج صوراً أوضح لهويتك', 'أعد تصويرها لنكمل توثيق حسابك.', 'done bad todo'],
   ok: ['حساب موثّق', 'check-circle'] };
 var kyc = {
-  at() { const s = store5.get('sw-kyc', {}).s; return KYC[s] ? s : 'ok'; },
-  set(s, n = store5.get('sw-kyc', {}).n) { store5.set('sw-kyc', { s, n }); this.draw(); },
-  login(n) { const k = store5.get('sw-kyc', {}); if (k.n && n && k.n !== n) { localStorage.removeItem('sw-kyc'); this.draw(); } }, // another wallet
+  at() { const raw = localStorage.getItem('sw-kyc'), s = raw === null && flow.me === DEMO_WALLET ? 'ok' /* what the server says of the sample wallet */ : store5.get('sw-kyc', {})[flow.me]; return KYC[s] ? s : 'review'; }, // unknown is never verified
+  set(s, n = flow.me) { const k = store5.get('sw-kyc', { [DEMO_WALLET]: 'ok' }); store5.set('sw-kyc', { ...k, [n]: s }); this.draw(); }, // one state for each number
   draw() {
     const s = this.at(), [t, ic, h, p, bar] = KYC[s], ok = s === 'ok';
     $('#homeMe').dataset.kyc = s; $('#homeOk use').setAttribute('href', `assets/icons.svg#${ic}`); $('#homeMe').setAttribute('aria-label', ok ? 'حسابي، موثّق' : s === 'redo' ? 'حسابي، أكمل التوثيق' : 'حسابي، غير موثّق بعد');
     $('#kycChip').className = 'kyc-chip ' + s; $('#kycChip').innerHTML = `${icon(ic)}<span>${t}</span>`; $('#demoKyc').value = s;
     $('#kycCard').hidden = ok; $('#kycCard').innerHTML = ok ? '' : `<h3>${h}</h3><p>${p}</p><ol>${['بياناتك', 'صور الهوية', 'مراجعة البنك'].map((x, i) => `<li class="${bar.split(' ')[i]}"><span>${x}</span></li>`).join('')}</ol>${s === 'redo' ? act('kycRedo', 'إعادة تصوير الهوية', 'primary', 'camera') : ''}`;
-    onSheet('kycRedo', () => { reg.redo = true; idPics.clear(); go('register'); }); }
+    onSheet('kycRedo', () => this.redo()); },
+  redo() { reg.redo = true; idPics.clear(); $('#rType').selectedIndex = store5.get('sw-kyc-doc', {})[flow.me] || 1; go('register'); },
+  sent(n) { this.set('review', n); notify('sec', ['clock', 'نراجع بياناتك', 'سنبلغك عند انتهاء المراجعة.']); }
 };
-// a long name: the first one and the first letter of the next (user 24-12). «عبد الله» is one first name
-const shortName = n => { const w = n.trim().split(/\s+/), k = /^(عبد|أبو|ابو|أم|ام|بن)$/.test(w[0]) && w[2] ? 2 : 1; return w[k] ? `${w.slice(0, k).join(' ')} ${[...w[k]][0].toUpperCase()}.` : n; };
+// a long name: the first one and the first letter of the next (user 24-12). «عبد الله» and «نور الدين» are one first name
+const shortName = n => { const w = n.trim().split(/\s+/), k = w[2] && (/^(عبد|أبو|ابو|أم|ام|بن|al|el|abdul|abdel|abdoul|abou|abu|ben|bin)$/i.test(w[0]) || /^(الدين|الله|الرحمن)$/.test(w[1])) ? 2 : 1; return w[k] ? `${w.slice(0, k).join(' ')} ${[...w[k]][0].toUpperCase()}.` : n; };
 var fitName = (n = tr(SENDER)) => {
   const b = $('#homeName'), pill = $('#homeMe'), r = document.createRange(), long = () => { b.style.textOverflow = 'clip'; r.selectNodeContents(b); const cut = r.getBoundingClientRect().width > b.getBoundingClientRect().width + .05; b.style.textOverflow = ''; return cut; }; // the three dots would hide the real width
   b.style.fontSize = ''; pill.classList.remove('tight'); b.textContent = n;
@@ -316,11 +317,12 @@ kyc.draw();
 
 /* ---------- opening an account: what was typed is kept, then read once more before sending ---------- */
 const REG = ['rName', 'rDob', 'rNat', 'rType', 'rIssue', 'rExp', 'rAddr', 'rRef']; // not the ID number: it is never left on the phone
-const keepReg = () => current !== screens.register || reg.redo || store5.set('sw-reg', { n: digits(), step: reg.step, sex: $('.reg .seg [aria-checked="true"]')?.dataset.v || '', v: REG.map(i => $('#' + i).value) });
+const DRAFT_DAYS = 7; // a sample: the bank says how long an unfinished form may stay on the phone
+function wipeReg() { localStorage.removeItem('sw-reg'); [...REG, 'rId'].forEach(i => { $('#' + i).value = ''; }); $$('.reg .seg [role=radio]').forEach(b => b.setAttribute('aria-checked', 'false')); $('#rTerms').checked = false; idPics.clear(); }
+const keepReg = () => current !== screens.register || reg.redo || store5.set('sw-reg', { n: digits(), at: Date.now(), step: reg.step, sex: $('.reg .seg [aria-checked="true"]')?.dataset.v || '', v: REG.map(i => $('#' + i).value) });
 screens.register.addEventListener('input', keepReg); screens.register.addEventListener('click', () => setTimeout(keepReg));
 function resumeReg() {
-  const r = store5.get('sw-reg', null); if (!r || r.n !== digits()) { // no draft, or another number, another person: nothing of the first one shows
-    localStorage.removeItem('sw-reg'); [...REG, 'rId'].forEach(i => { $('#' + i).value = ''; }); $$('.reg .seg [role=radio]').forEach(b => b.setAttribute('aria-checked', 'false')); $('#rTerms').checked = false; idPics.clear(); return reg.show(1); }
+  const r = store5.get('sw-reg', null); if (!r || r.n !== digits() || !(Date.now() - r.at < DRAFT_DAYS * 864e5)) { wipeReg(); return reg.show(1); } // no draft, an old one, or another number, another person: nothing of the first one shows
   if (!r.v.some(Boolean)) return reg.show(1);
   REG.forEach((id, i) => { $('#' + id).value = r.v[i]; }); $$('.reg .seg [role=radio]').forEach(b => b.setAttribute('aria-checked', b.dataset.v === r.sex));
   reg.show(Math.min(r.step, !$('#rId').value ? 2 : idPics.ready() ? 4 : 3)); toast('أكملنا من حيث توقفت.');
@@ -347,7 +349,7 @@ var idPics = {
     return [pass ? ['front', 'صفحة البيانات في الجواز', 'الصفحة التي فيها صورتك', 'page'] : ['front', 'الهوية من الأمام', 'الوجه الذي فيه صورتك', 'front'], ...(pass ? [] : [['back', 'الهوية من الخلف', 'الوجه الثاني كاملاً', 'back']]), ['self', 'سيلفي مع الهوية', 'وجهك وهويتك معاً', 'self']]; },
   art: k => `<svg class="idp-art" viewBox="0 0 96 76" aria-hidden="true">${ID_ART[k]}</svg>`,
   ready() { return this.list().every(([k]) => this.got[k]); },
-  clear() { this.got = {}; },
+  clear() { this.got = {}; ['#idPics', '#regReview'].forEach(s => $(s).replaceChildren()); if ($('#sheetWrap').hidden) $('#sheet').replaceChildren(); }, // no copy stays in a hidden page
   draw() { const next = this.list().find(([k]) => !this.got[k])?.[0];
     $('#idPics').innerHTML = this.list().map(([k, t, h, a]) => `<li><button type="button" data-idp="${k}" class="${this.got[k] ? 'done' : k === next ? 'next' : ''}">
       <span class="idp-pic">${this.got[k] ? `<img src="${this.got[k]}" alt="">` : this.art(a)}</span><span class="idp-t"><b>${t}</b><small>${this.got[k] ? 'تمت. اضغط لتغييرها.' : h}</small></span>${icon(this.got[k] ? 'check-circle' : 'camera')}</button></li>`).join(''); },
@@ -367,11 +369,12 @@ var idPics = {
   take(file) { const k = this.at; if (!file || !k) return; const again = () => this.ask(k);
     const bad = () => { sheet(`${sheetHead('image', 'لم نتمكن من فتح الصورة', 'اختر صورة بصيغة JPG أو PNG، أو التقط صورة جديدة.', 'warn')}${act('idpAgain', 'حاول مرة أخرى')}${shut()}`); onSheet('idpAgain', again); };
     const i = new Image(), u = URL.createObjectURL(file); i.onerror = () => { URL.revokeObjectURL(u); bad(); };
-    i.onload = () => { const m = Math.min(1, 1600 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * m); c.height = Math.round(i.height * m); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    i.onload = () => { const m = Math.min(1, 1600 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * m); c.height = Math.round(i.height * m); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); window.SabaNav?.forgetPhotos?.(); // Android's camera leaves a file
       const src = c.toDataURL('image/jpeg', .85), no = this.fault(c), t = this.list().find(l => l[0] === k)?.[1]; if (!t) return;
       sheet(`<h2 id="sheetTitle">${no ? 'هل نعيد التصوير؟' : 'هل الصورة واضحة؟'}</h2><div class="idp-shot"><img src="${src}" alt="${t}"></div>
         <p class="note${no ? ' warn' : ''}">${icon(no ? 'warning' : 'info')}<span>${no || (k === 'self' ? 'تأكد أن وجهك والهوية ظاهران وواضحان.' : 'تأكد أن كل الكتابة مقروءة والزوايا ظاهرة.')}</span></p>
         ${no ? act('idpRe', 'إعادة التصوير') + act('idpUse', 'استخدام هذه الصورة', 'ghost') : act('idpUse', 'استخدام الصورة') + act('idpRe', 'إعادة التصوير', 'ghost')}`);
+      if (Object.entries(this.got).some(([x, v]) => x !== k && v === src)) { sheet(`${sheetHead('image', 'أضفت هذه الصورة من قبل', 'كل خانة تحتاج صورة مختلفة.', 'warn')}${act('idpAgain', 'حاول مرة أخرى')}${shut()}`); return onSheet('idpAgain', again); }
       onSheet('idpUse', () => { this.got[k] = src; closeSheet(); this.draw(); if (this.ready()) $('[data-f="pics"]').classList.remove('err'); }); onSheet('idpRe', again); };
     i.src = u; }
 };

@@ -1995,7 +1995,7 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 .reg.redo :is(.steps, .step-of) { visibility: hidden; }
 
 /* nothing needed is cut on a short phone or with big text (tester, 24-12) */
-.fs-big .st-b { padding-inline: 0; } .st-b span { -webkit-line-clamp: 3; } .fs-big .st-b span { font-size: calc(13px * min(var(--fs, 1), 1.15)); }
+.st-b { padding-inline: 0; } .st-b span { -webkit-line-clamp: 3; } .fs-big .st-b span { font-size: calc(13px * min(var(--fs, 1), 1.1)); }
 .device:not(.kb) .lg:is(.su, :has(.invalid)) .lg-act { position: sticky; bottom: 0; z-index: 2; }
 @media (max-height: 700px) {
   .device [data-screen="otp"] .a-body:has(#otpErr:not([hidden])) { padding-top: 0; } .device [data-screen="otp"] .a-body:has(#otpErr:not([hidden])) .a-p { display: none; } .device [data-screen="otp"] .a-body:has(#otpErr:not([hidden])) #otpTimer { margin-top: 0; }
@@ -2013,3 +2013,17 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 #device[data-os="android"] .home-top .profile-pill:is([data-kyc="review"], [data-kyc="redo"]):active { filter: brightness(.92); }
 .kyc-chip.ok { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); } .kyc-chip.ok svg.i { color: var(--success); --icon-accent: var(--success); }
 .home-head .profile-pill.tight { padding-inline-end: 12px; } .profile-pill.tight .chev { display: none; }
+/* Reviewer's six points of 24-12, approved by Mazen: big text on a short phone keeps its size and hides nothing needed */
+@media (max-height: 700px) {
+  .device.fs-big [data-screen="otp"] .a-body .a-h { font-size: 25px; } .fs-big [data-screen="otp"] .a-body .a-p { font-size: 16px; }
+  .fs-big .lg.su .lg-soon { padding: 10px 14px; margin-top: 10px; } .fs-big .lg.su:not(:has(.invalid)) .lg-soon small { display: block; font-size: 14px; }
+  .fs-big .lg.su .lg-logo { height: 34px; margin-bottom: 8px !important; }
+  .fs-big .idp button { min-height: 72px; padding-block: 6px; } .fs-big .idp-pic { width: 56px; height: 48px; } .fs-big .idp-art { width: 42px; }
+}
+.kyc { border: 1px solid var(--hair); } .device[data-theme="dark"] .kyc { border: 1px solid var(--hair-d); }
+.device[data-theme="light"] .kyc-chip.redo { background: var(--bg-surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+
+/* the tester's faults of 24-12: names cut with big text, an ID number on two lines, a message under the button */
+.device.fs-big .svc-form .f:has(> .f-box) > label, .device .fs-big .svc-form .f:has(> .f-box) > label { display: flex; align-items: center; white-space: normal; line-height: 1.15; }
+.rv .sum dd:has([data-raw]) { overflow-wrap: break-word; min-width: min-content; max-width: 68%; }
+.idp + .f-err { scroll-margin-bottom: 24px; }

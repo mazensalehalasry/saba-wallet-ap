@@ -18,6 +18,7 @@ jobs:
       - run: npx cap add android
       - run: sh android-nav.sh # keep the app above the three system buttons
       - run: npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#006878' --splashBackgroundColorDark '#006878'
+      - run: sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' android/app/src/main/AndroidManifest.xml && grep -q 'allowBackup="false"' android/app/src/main/AndroidManifest.xml # nothing of the wallet goes into the phone's backup
       - run: sh app-icon.sh android # the phone's own shape, night and themed colours
       - run: npx cap sync android
       - run: sed -i '0,/<activity/s//<activity android:windowSoftInputMode="adjustResize"/' android/app/src/main/AndroidManifest.xml && grep -q 'adjustResize' android/app/src/main/AndroidManifest.xml && grep -q 'smallestScreenSize' android/app/src/main/AndroidManifest.xml # opening a foldable must not restart the app; upright on phones: android-nav.sh
