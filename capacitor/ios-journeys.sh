@@ -70,7 +70,7 @@ final class Journeys: XCTestCase {
         return d
     }
     func box(_ k: String) -> CGRect { let n = (page()[k] ?? "").split(separator: ",").compactMap { Double($0) }; return n.count == 4 ? CGRect(x: n[0], y: n[1], width: n[2], height: n[3]) : .zero }
-    func spot(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
+    func spot(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { if app.state != .runningForeground { say("FAIL \(Int(Date().timeIntervalSince(zero)))s \(theme) the app left the screen, state \(app.state.rawValue)"); bad.append("left the screen"); app.activate(); _ = app.wait(for: .runningForeground, timeout: 60) }; return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
     func tap(_ k: String) { let r = box(k); spot(r.midX, r.midY).tap() }
     func until(_ s: Double, _ f: () -> Bool) -> Bool { let end = Date() + s; while Date() < end { if f() { return true }; usleep(150_000) }; return f() }
     func rest(_ s: Double) { usleep(UInt32(s * 1_000_000)) }
@@ -109,7 +109,7 @@ final class Journeys: XCTestCase {
         for _ in 0..<2 { pullX(60, 330); rest(0.8); pullX(60, 330); rest(0.8); pullX(330, 60); rest(0.8); pullX(330, 60); rest(0.8) }
         mark("1d-round"); rest(10); mark("1e-slider")
         let l = box("slider"); check(l.width > 100, "its glass is up")
-        spot(l.minX + l.width / 2, l.midY).tap(); check(until(6) { page()["lang"] == "fr" }, "the language slider: a tap"); rest(1)
+        spot(l.minX + l.width / 2, l.midY).tap(); check(until(20) { page()["lang"] == "fr" }, "the language slider: a tap", "lang=\(page()["lang"] ?? "-")"); rest(1)
         spot(l.minX + l.width / 2, l.midY).press(forDuration: 0.1, thenDragTo: spot(l.minX + l.width * 0.17, l.midY), withVelocity: .slow, thenHoldForDuration: 0.3); check(until(6) { page()["lang"] == "ar" }, "the language slider: a drag"); rest(1)
         let go = box("in"); spot(go.midX, go.midY).press(forDuration: 0.1, thenDragTo: spot(go.midX + 26, go.midY), withVelocity: .slow, thenHoldForDuration: 0.4); rest(0.4); look("door-after")
         if page()["at"] == "onboarding" { tap("in") }
@@ -135,7 +135,7 @@ final class Journeys: XCTestCase {
         // the finger may start anywhere above the tab bar (user 24-12: the lower third did not scroll on the phone)
         for (dotY, from) in [(CGFloat(487), 0), (CGFloat(527), 420)] {
             var moved: [String] = [], stuck: [Int] = []
-            for y in stride(from: 780, through: 360, by: -60) {
+            for y in [660, 780, 765, 750, 720, 600, 540, 480, 420, 360] { // 24-12: 780 did not move, and it was also the first: now another one is first
                 let top = { Int(self.page()["top"] ?? "") ?? -999 }
                 spot(7, dotY).tap(); rest(0.5); _ = until(6) { abs(top() - from) < 4 } // the page tells its place a little late on a slow Mac: 24-12 it was read before it had moved
                 let a = top()

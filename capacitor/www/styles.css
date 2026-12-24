@@ -2033,10 +2033,13 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 .card-id { display: flex; align-items: center; gap: 8px; margin-top: 2px; } .card-id .card-num { margin: 0 !important; }
 .card-qr { position: relative; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.14); color: #fff; flex: none; }
 .card-qr::after { content: ""; position: absolute; inset: -7px; } .card-qr svg.i { width: 18px; height: 18px; --icon-accent: #F1AF3B; } .card-qr:active { background: rgba(255,255,255,.26); }
-.card.back .card-qr { pointer-events: none; }
+.card-qr + .card-qr { margin-left: 6px; } /* 14 px between them: two whole 44 px touch areas */ .card.back .card-qr { pointer-events: none; }
 .qr-seg { margin-top: 14px; } .qr-box { width: max-content; margin: 16px auto 0; padding: 10px; border-radius: 20px; background: #fff; border: 1px solid var(--border); } .qr-box img { display: block; }
 .sheet .qr-num { margin-top: 12px; text-align: center; color: var(--text); font-weight: 600; }
 .shop { display: flex; align-items: center; gap: 10px; min-height: 52px; margin-top: 8px; padding: 8px 14px; border-radius: 16px; background: var(--bg-brand-subtle); color: var(--text); font-size: calc(15px * var(--fs, 1)); scroll-margin-bottom: 24px; }
-.shop span { flex: 1; min-width: 0; } .shop small { display: block; font-size: calc(13px * var(--fs, 1)); color: var(--text-2); } .shop b { font-weight: 600; overflow-wrap: anywhere; } .shop svg.i { width: 22px; height: 22px; flex: none; color: var(--text-brand); --icon-accent: var(--gold); }
+.shop span { flex: 1; min-width: 0; } .shop small { display: block; font-size: calc(13px * var(--fs, 1)); color: color-mix(in srgb, var(--text-2) 70%, var(--text)); } .shop b { font-weight: 600; overflow-wrap: anywhere; } .shop svg.i { width: 22px; height: 22px; flex: none; color: var(--text-brand); --icon-accent: var(--gold); }
 .shop.ok svg.i:last-child { color: var(--success); --icon-accent: var(--success); } .shop.no svg.i { color: var(--warn); }
-.shop.wait i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--text-brand); animation: spin .7s linear infinite; }
+.shop.wait { flex-direction: row; text-align: start; } /* .wait is also the result page's column */ .shop.wait i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--text-brand); animation: spin .7s linear infinite; }
+.device.kb .shop { scroll-margin-bottom: 116px; margin-bottom: 26px; } @media (max-height: 700px) { .qr-box { margin-top: 10px; padding: 6px; } .qr-box img { width: 150px; height: 150px; } }
+.device[data-os="android"] .card-qr::after { inset: -9px -7px; } /* 48 high on Android */
+.device .sheet .qr-seg { height: 48px; border-radius: 24px; } .device .sheet .qr-seg button { border-radius: 20px; } /* the same pill as the currency switch in the store (user 24-12) */

@@ -77,7 +77,7 @@ function record(s, status) {
   if (!s.amt) return; const into = s.form === 'dmoney-in';
   if (!s.row) {
     const local = s.form === 'wallet' && s.to.replace(/\D/g, '');
-    s.row = [local ? `تحويل إلى ${s.name}` : s.brand || s.title || s.service, nowTime(), `${into ? '+' : '−'}${s.amount}`, into ? 'pos' : 'neg', ROW_IC[s.form] || 'transfer', ...(local ? [local] : [])]; s.row.ref = s.ref; s.row.product = s.product; s.row.hold = into ? null : [s.cur, s.amt];
+    s.row = [local ? `تحويل إلى ${s.name}` : SHOP_FORMS.includes(s.form) ? `سبأ باي · ${s.name}` : s.brand || s.title || s.service, nowTime(), `${into ? '+' : '−'}${s.amount}`, into ? 'pos' : 'neg', ROW_IC[s.form] || 'transfer', ...(local ? [local] : [])]; s.row.ref = s.ref; s.row.code = SHOP_FORMS.includes(s.form) && s.to; s.row.product = s.product; s.row.hold = into ? null : [s.cur, s.amt];
     HIST.unshift(s.row); NOTIF.forEach(n => { if (n[5] != null) n[5]++; });
   }
   if (status === 'ok' && s.row.status !== 'ok') { addBal(s.cur, into ? s.amt : -s.amt); if (s.get) { const [v, c] = s.get.split(' '); addBal(c, parseAmt(v)); } }
@@ -384,7 +384,7 @@ $('#rType').addEventListener('change', () => idPics.clear()); // another documen
 
 /* ---------- no connection: a thin strip on every page that leaves by itself ---------- */
 function drawNet() { $('#netBar').hidden = !net.off; const t = $('#netToggle'); t.textContent = net.off ? '📵 Offline' : '📶 Online'; t.setAttribute('aria-pressed', net.off); }
-const setNet = off => { if (net.off === off) return; net.off = off; drawNet(); if (!off) toast('عاد الاتصال.'); };
+const setNet = off => { if (net.off === off) return; net.off = off; drawNet(); if (current === screens.svcform) shopLine(); if (!off) toast('عاد الاتصال.'); };
 addEventListener('offline', () => setNet(true)); addEventListener('online', () => setNet(false)); if (!navigator.onLine) setNet(true);
 
 /* ---------- grey shapes while a list loads ---------- */

@@ -263,7 +263,7 @@
     ['تم تنزيل الإيصال بصيغة PDF.', 'Reçu téléchargé en PDF.', 'Receipt downloaded as PDF.'], ['تكرار', 'Refaire', 'Repeat'],
     ['حفظ PDF', 'Enregistrer en PDF', 'Save PDF'], ['إظهار اسم المرسل', 'Afficher l’expéditeur', 'Show sender name'], ['اسم المرسل', 'Expéditeur', 'Sender name'], ['تم فتح قائمة المشاركة.', 'Menu de partage ouvert.', 'Share menu opened.'],
     ['صورة', 'Image', 'Image'], ['تم النسخ.', 'Copié.', 'Copied.'], ['تم تعبئة بيانات العملية السابقة.', 'Opération précédente préremplie.', 'Previous transaction filled in.'],
-    ['سبأ باي · سوبرماركت', 'Saba Pay · Supermarché', 'Saba Pay · Supermarket'], ['اليوم، 19:09', 'Aujourd’hui, 19:09', 'Today, 19:09'], ['اليوم، 19:14', 'Aujourd’hui, 19:14', 'Today, 19:14'],
+    ['كشف حساب الفرنك', 'Relevé du compte DJF', 'DJF account statement'], ['كشف حساب الدولار', 'Relevé du compte USD', 'USD account statement'], ['سبأ باي · سوبرماركت النخيل', 'Saba Pay · Supermarché Al Nakhil', 'Saba Pay · Al Nakhil Supermarket'], ['سبأ باي · سوبرماركت', 'Saba Pay · Supermarché', 'Saba Pay · Supermarket'], ['اليوم، 19:09', 'Aujourd’hui, 19:09', 'Today, 19:09'], ['اليوم، 19:14', 'Aujourd’hui, 19:14', 'Today, 19:14'],
     ['تم السحب النقدي', 'Retrait effectué', 'Cash withdrawn'], ['تم سحب 2,000 DJF من محفظتك.', '2,000 DJF ont été retirés de votre portefeuille.', '2,000 DJF was withdrawn from your wallet.'],
     ['من البنك إلى المحفظة', 'De la banque au portefeuille', 'Bank to wallet'], ['أمس، 02:20', 'Hier, 02:20', 'Yesterday, 02:20'], ['تحويل إلى أ. م.', 'Transfert à A. M.', 'Transfer to A. M.'],
     ['ديسمبر، 21:43', 'déc., 21:43', 'Dec, 21:43'], ['ديسمبر، 10:05', 'déc., 10:05', 'Dec, 10:05'], ['إصدار قسيمة سحب', 'Bon de retrait', 'Cash voucher'],
