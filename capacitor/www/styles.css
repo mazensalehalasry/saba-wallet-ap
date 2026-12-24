@@ -2027,3 +2027,5 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 .device.fs-big .svc-form .f:has(> .f-box) > label, .device .fs-big .svc-form .f:has(> .f-box) > label { display: flex; align-items: center; white-space: normal; line-height: 1.15; }
 .rv .sum dd:has([data-raw]) { overflow-wrap: break-word; min-width: min-content; max-width: 68%; }
 .idp + .f-err { scroll-margin-bottom: 24px; }
+/* the two status words a little darker in the light theme (Mazen, 24-12): 4.5 or more; icon and ground as they were */
+.device[data-theme="light"] .kyc-chip.redo { color: color-mix(in srgb, var(--warn) 88%, #000); } .device[data-theme="light"] .kyc-chip.ok { color: color-mix(in srgb, var(--success) 86%, #000); }
