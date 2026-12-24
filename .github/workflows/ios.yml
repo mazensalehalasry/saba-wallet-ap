@@ -1,4 +1,4 @@
-# Unsigned iOS build of Prototype-v5.5 (capacitor/www). Sign and install with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
+# Unsigned iOS build of Prototype-v5.6 (capacitor/www). Sign and install with a free Apple ID (e.g. Sideloadly); such installs expire after 7 days.
 name: Build iOS (unsigned)
 on:
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
     needs: ipa
     if: always()
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5

@@ -11,7 +11,7 @@ function go(name) {
   const next = screens[name];
   if (!next || next === current) return;
   if (current) { const prev = current; prev.classList.add('leaving'); prev.classList.remove('active'); setTimeout(() => prev.classList.remove('leaving'), 340); }
-  next.classList.add('active');
+  next.classList.add('active'); next.came = performance.now();
   current = next; tour.end();
   $('#jump').value = name;
   onEnter[name]?.();
@@ -1697,7 +1697,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
   };
   const sync = () => {
     queued = 0; const now = performance.now(), pulled = $('#homeScroll.pulling'), items = [];
-    const want = new Set(window.loader?.on || document.hidden || device.matches('.locked, .veil, .swiping') || $('.sheet-out') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current).filter(e => !(pulled?.contains(e) && !e.closest('.home-top')))); // pulled down to refresh: the page moves its own
+    const want = new Set(window.loader?.on || now - (current?.came || 0) < 420 /* the page is still sliding in: Apple's bell stood beside ours for a moment (24-12) */ || document.hidden || device.matches('.locked, .veil, .swiping') || $('.sheet-out') || ['#sheetWrap', '#tour', '#lockWrap'].some(w => !$(w).hidden) ? [] : $$(SEL, current).filter(e => !(pulled?.contains(e) && !e.closest('.home-top')))); // pulled down to refresh: the page moves its own
     for (const e of live.keys()) if (!want.has(e)) { e.classList.remove('ng'); live.delete(e); }
     for (const e of want) {
       const r = e.getBoundingClientRect(), css = getComputedStyle(e), sc = scroller(e), box = [r.x, r.y + (sc?.scrollTop || 0), r.width, r.height].map(v => Math.round(v * 3) / 3), s = live.get(e) || { box: null, since: 0, on: 0, key: '', img: null }; live.set(e, s);

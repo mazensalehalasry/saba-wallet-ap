@@ -63,7 +63,7 @@ extension SabaViewController {
         view.window.map(walk)
         let tabs = view.subviews.compactMap { $0 as? SabaTabs }.first, ready = out.count > 0 && n > 20 && tabs?.isHidden == false
         if ready, !glassRaw, let t = tabs {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.glassRide() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.glassRide() } // Apple's buttons fade in once the page rests
             func tree(_ v: UIView, _ d: Int) -> String { d > 7 ? "" : v.subviews.map { let f = $0.convert($0.bounds, to: nil); return "\(d)\(String(describing: type(of: $0)).prefix(30)) \(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height)); " + tree($0, d + 1) }.joined() }
             let g = t.glass(in: t.bar).map { $0.convert($0.bounds, to: nil) } ?? .zero, want = t.convert(t.bounds, to: nil)
             print("TABSHAPE \(abs(g.minX - want.minX) + abs(g.maxY - want.maxY) + abs(g.width - want.width) + abs(g.height - want.height) < 3 ? "ok" : "off") glass=\(g) plan=\(want) pay=\(t.pay.convert(t.pay.bounds, to: nil)) bar=\(t.bar.frame) screen=\(view.bounds.size) rtl=\(t.bar.effectiveUserInterfaceLayoutDirection == .rightToLeft) :: \(tree(t, 0))")

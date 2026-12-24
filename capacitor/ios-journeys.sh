@@ -20,7 +20,7 @@ addEventListener('load', () => {
   let touch = '-', kbs = '-', wrong = '-'; addEventListener('pointerdown', e => { touch = [Math.round(e.clientX), Math.round(e.clientY), e.target.id || String(e.target.className?.baseVal ?? e.target.className).split(' ')[0] || e.target.localName].join(); }, true); addEventListener('error', e => { wrong = String(e.message).replace(/\s+/g, '_').slice(0, 90); });
   const was = window.kbInset; window.kbInset = v => { kbs = v; was(v); };
   const dot = (y, f) => { const b = document.body.appendChild(document.createElement('i')); b.style.cssText = `position:fixed;left:0;top:${y}px;width:14px;height:14px;z-index:99`; b.addEventListener('click', f); };
-  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; }); dot(560, () => go('onboarding'));
+  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; }); dot(560, () => go('onboarding')); dot(600, () => closeSheet());
   const at = e => { if (!e || !e.getClientRects().length) return '0,0,0,0'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }, q = s => current.querySelector(s);
   setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'lang=' + getLang(), 'slider=' + at(q('#obLang')), 'in=' + at(q('#obIn')), 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
 });
@@ -106,9 +106,10 @@ final class Journeys: XCTestCase {
         mark("2-login")
         tap("pin"); check(until(20) { keys }, "keyboard on sign in"); rest(1)
         guard keys else { return end() }
-        app.typeText("1234"); rest(0.5); tap("enter")
+        app.typeText("1234"); rest(0.5); mark("2b-enter"); tap("enter")
         check(until(30) { page()["at"] == "home" }, "home opens")
-        rest(1.6)
+        if until(4, { page()["sheet"] == "true" }) { rest(0.6); spot(7, 607).tap() } // the safety notice after signing in: it stood over the page in the first runs, and nothing under it was tested
+        check(until(6) { page()["sheet"] == "false" }, "nothing stands over home"); rest(1.6); mark("2c-home")
         let head = CGRect(x: 0, y: 48, width: app.frame.width, height: 64)
         check(changes(head, for: 10) == 0, "nothing flickers in the header for 10 s")
         spot(7, 487).tap() // count from here
