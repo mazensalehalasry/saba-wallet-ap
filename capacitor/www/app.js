@@ -196,6 +196,7 @@ $('#loginForm').addEventListener('submit', e => { e.preventDefault();
   if (!okPhone) phoneErr(digits() ? 'أدخل 8 أرقام تبدأ بـ 77.' : 'أدخل رقم هاتفك.');
   if (!okPin) pinErr('أدخل رمزك السري المكوّن من 4 أرقام.');
   if (!okPhone || !okPin) return (okPhone ? loginPin : phone).focus();
+  if (net.off) return noInternet(false);
   loader.run(() => {
   const d = digits(), known = d === DEMO_WALLET;
   $('#otpPhone').textContent = masked(d);
@@ -279,7 +280,7 @@ $('#sheetWrap').addEventListener('click', e => {
   }
   closeSheet();
   if (a === 'forgot') go('forgot');
-  if (a === 'signup') { setMode('signup'); go('otp'); }
+  if (a === 'signup') { const n = phone.value; setMode('signup'); phone.value = n; go('otp'); } // the number stays: it says whose draft is whose
   if (a === 'login') { const n = phone.value; setMode('login'); phone.value = n; loginPin.focus(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet(); });
@@ -315,6 +316,7 @@ const otp = {
     if (this.busy) return this.draw(); this.v = v.replace(/\D/g, '').slice(0, 6); if (this.v) this.err(''); this.draw();
     const bad = { '000000': 'الرمز غير صحيح. راجع الرسالة وحاول مرة أخرى.', 111111: 'انتهت صلاحية الرمز. اطلب رمزاً جديداً.' }[this.v]; // two sample codes; the real ones come from the server
     if (bad) { this.busy = true; buzz(false); this.err(bad); $('#otpBoxes').classList.add('shake'); return setTimeout(() => { this.busy = false; $('#otpBoxes').classList.remove('shake'); this.v = ''; this.draw(); }, 450); }
+    if (this.v.length === 6 && net.off) { this.v = ''; this.draw(); return noInternet(false); }
     if (this.v.length === 6) { document.activeElement?.blur(); $('#otpBoxes').classList.add('ok'); clearTimeout(this.next); this.next = setTimeout(() => current !== screens.otp ? 0 : flow.mode === 'login' ? loader.run(newDevice) : flow.mode === 'unfreeze' ? unfrozen() : go({ signup: 'register', reset: 'pin', change: 'pin' }[flow.mode]), 550); } },
   draw() { $('#otpIn').value = this.v; $$('#otpBoxes span').forEach((s, i) => { s.textContent = this.v[i] || ''; s.classList.toggle('filled', i < this.v.length); s.classList.toggle('cur', i === this.v.length); }); },
   count(n) { clearInterval(this.timer); const el = $('#otpTimer');
@@ -397,7 +399,8 @@ $$('.f input[type=checkbox]').forEach(el => el.addEventListener('change', () => 
 $('#forgotNext').addEventListener('click', e => {
   const s = $('#forgotForm');
   if (!check(s, { idnum: () => $('#fId').value.trim().length >= 4, dob: () => $('#fDob').value && $('#fDob').value < today })) return;
-  busy(e.currentTarget, 600, () => { if ($('#fId').value.trim() === '0000') return noMatch(); flow.mode = 'reset'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); });
+  if (net.off) return noInternet(false);
+  busy(e.currentTarget, 600, () => { if (current !== screens.forgot) return; if ($('#fId').value.trim() === '0000') return noMatch(); flow.mode = 'reset'; $('#otpPhone').textContent = masked(DEMO_WALLET); go('otp'); });
 });
 
 // open a wallet: 4 steps, then one look at everything
@@ -681,11 +684,13 @@ const shop = { cat: 'all', id: '', land: '', pick: -1, cur: 'DJF' };
 const favGet = () => { try { const f = JSON.parse(localStorage.getItem('sw-store-fav')); if (Array.isArray(f)) return f.filter(id => STORE.some(b => b.id === id)); } catch {} return []; };
 const catName = c => ST_CATS.find(x => x[0] === c)[1];
 const brandTile = b => `<button type="button" class="st-b" data-b="${b.id}"><img src="assets/store/${b.id}.webp" alt="" width="68" height="68" loading="lazy"><span data-raw dir="ltr">${b.n}</span></button>`;
+const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u0640\u064b-\u065f]/g, '').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); // accents and hamza do not matter in a search
+const showChip = row => requestAnimationFrame(() => $(`${row} [aria-pressed="true"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' })); // after the words are translated: French ones are longer
 function drawStore() {
-  const q = $('#stSearch').value.trim().toLowerCase(), fav = favGet().map(id => STORE.find(b => b.id === id)), grid = l => `<div class="st-grid">${l.map(brandTile).join('')}</div>`;
+  const q = fold($('#stSearch').value.trim()), fav = favGet().map(id => STORE.find(b => b.id === id)), grid = l => `<div class="st-grid">${l.map(brandTile).join('')}</div>`;
   $('#stCats').innerHTML = ST_CATS.map(([id, t]) => `<button type="button" data-c="${id}" aria-pressed="${!q && shop.cat === id}">${t}</button>`).join('');
   const none = (ic, t) => `<div class="none">${icon(ic)}<p>${t}</p></div>`, out = $('#stList');
-  if (q) { const hit = STORE.filter(b => [b.n, b.a, tr(catName(b.cat)), ...Object.keys(b.items).map(k => k && tr(ST_LAND[k]))].join(' ').toLowerCase().includes(q)); return out.innerHTML = hit.length ? grid(hit) : none('search', 'لا توجد علامة بهذا الاسم.'); }
+  if (q) { const hit = STORE.filter(b => fold([b.n, b.a, tr(catName(b.cat)), ...Object.keys(b.items).map(k => k && tr(ST_LAND[k]))].join(' ')).includes(q)); return out.innerHTML = hit.length ? grid(hit) : none('search', 'لا توجد علامة بهذا الاسم.'); }
   if (shop.cat === 'fav') return out.innerHTML = fav.length ? grid(fav) : none('heart', 'اضغط على القلب داخل أي علامة لتجدها هنا.');
   if (shop.cat !== 'all') return out.innerHTML = grid(STORE.filter(b => b.cat === shop.cat));
   out.innerHTML = [['fav', 'المفضلة', fav], ...ST_CATS.slice(2).map(([id, t]) => [id, t, STORE.filter(b => b.cat === id)])].filter(s => s[2].length).map(([id, t, l]) =>
@@ -695,7 +700,7 @@ onEnter.store = drawStore;
 $('#stSearch').addEventListener('input', drawStore);
 screens.store.addEventListener('click', e => {
   const c = e.target.closest('[data-c]'), b = e.target.closest('[data-b]'); if (b) return openBrand(b.dataset.b);
-  if (c) { shop.cat = c.dataset.c; $('#stSearch').value = ''; drawStore(); screens.store.scrollTop = 0; $(`#stCats [data-c="${shop.cat}"]`).scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  if (c) { shop.cat = c.dataset.c; $('#stSearch').value = ''; drawStore(); screens.store.scrollTop = 0; showChip('#stCats'); }
 });
 function openBrand(id, land, pick = -1) {
   const b = STORE.find(x => x.id === id), lands = Object.keys(b.items); Object.assign(shop, { id, land: land ?? lands[0], pick }); // the first country listed
@@ -717,7 +722,7 @@ $('#brFav').addEventListener('click', () => { const f = favGet(), on = f.include
 screens.brand.addEventListener('click', e => {
   const l = e.target.closest('[data-l]'), i = e.target.closest('[data-i]'), c = e.target.closest('[data-cur]'); if (!l && !i && !c) return;
   if (l) { shop.land = l.dataset.l; shop.pick = -1; } if (i) shop.pick = +i.dataset.i; if (c) shop.cur = c.dataset.cur;
-  drawBrand(); const again = l ? `[data-l="${shop.land}"]` : i ? `[data-i="${shop.pick}"]` : `[data-cur="${shop.cur}"]`; $(again, screens.brand).focus({ preventScroll: true }); // redrawn: the keyboard stays where it was
+  drawBrand(); showChip('#brBody .st-chips'); const again = l ? `[data-l="${shop.land}"]` : i ? `[data-i="${shop.pick}"]` : `[data-cur="${shop.cur}"]`; $(again, screens.brand).focus({ preventScroll: true }); // redrawn: the keyboard stays where it was
 });
 $('#brNext').addEventListener('click', () => {
   const b = STORE.find(x => x.id === shop.id), p = b.items[shop.land][shop.pick], cur = shop.cur, amt = cur === 'USD' ? p[1] : p[2], acc = cur === 'USD' ? 'حساب الدولار' : 'الحساب الرئيسي', name = shop.land ? `${b.n} · ${tr(ST_LAND[shop.land])}` : b.n;
@@ -1121,7 +1126,7 @@ $('#langRow').addEventListener('click', langSheet);
 $('#signinLang').addEventListener('click', langSheet); // language chip on the phone screen
 const langPill = () => { $('#signinLang span').textContent = { ar: 'العربية', fr: 'Français', en: 'English' }[getLang()]; };
 $('#sheetWrap').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b) return; closeSheet(); setLang(b.dataset.lang); langPill(); applyBio(); });
-langPill();
+new MutationObserver(langPill).observe($('#device'), { attributes: true, attributeFilter: ['lang'] }); langPill();
 $('#themeRow').addEventListener('click', () => {
   const opt = (m, ic, t) => `<button type="button" data-theme-pick="${m}" class="${themeMode() === m ? 'on' : ''}">${icon(ic)} ${t}${themeMode() === m ? ' ' + icon('check') : ''}</button>`;
   sheet(`<h2 id="sheetTitle">اختر المظهر</h2><div class="choices">${opt('light', 'sun', 'نهاري')}${opt('dark', 'moon', 'ليلي')}${opt('auto', 'device', 'حسب الجهاز')}</div>`);
@@ -1281,7 +1286,7 @@ $('#sheetWrap').addEventListener('click', e => { if (!e.target.closest('#rpShow'
 document.addEventListener('click', e => {
   const li = e.target.closest('.hist-rows li[data-h]'); if (!li) return; const h = HIST[li.dataset.h];
   const [v, cur] = h[2].split(/ (?=[A-Z]+$)/), ref = opRef(li.dataset.h), card = h.status === 'ok' && h.card; // so a lost card can be found again
-  sheet(`${rcX}${ticket({ title: h[0], status: h.status, amount: v, cur, pay: h[4] === 'sabapay', rows: [['رقم العملية', `<bdi dir="ltr">${ref}</bdi>${copyBtn(ref)}`], ...(h[4] === 'sabapay' && h[0].includes(' · ') ? [['التاجر', h[0].split(' · ')[1]]] : []), ['الوقت', h[1]], ['المبلغ', money(v, cur)], ...(h.codes || []), ...(card ? [cardRow(card)] : [])] })}${h.status === 'pending' ? `<p class="note warn">${icon('clock')}<span>لم يصلنا التأكيد بعد. لا تُعد الدفع، وسنبلغك بالنتيجة.</span></p>` : h.status === 'failed' ? `<p class="note">${icon('info')}<span>لم يُخصم أي مبلغ من حسابك.</span></p>` : ''}${card ? cardBtns(card, !h.sent) : ''}
+  sheet(`${rcX}${ticket({ title: h[0], status: h.status, amount: v, cur, pay: h[4] === 'sabapay', rows: [['رقم العملية', `<bdi dir="ltr">${ref}</bdi>${copyBtn(ref)}`], ...(h[4] === 'sabapay' && h[0].includes(' · ') ? [['التاجر', h[0].split(' · ')[1]]] : []), ['الوقت', h[1]], ['المبلغ', money(v, cur)], ...(h.product ? [['المنتج', `<bdi dir="ltr" data-raw>${esc(h.product)}</bdi>`]] : []), ...(h.codes || []), ...(card ? [cardRow(card)] : [])] })}${h.status === 'pending' ? `<p class="note warn">${icon('clock')}<span>لم يصلنا التأكيد بعد. لا تُعد الدفع، وسنبلغك بالنتيجة.</span></p>` : h.status === 'failed' ? `<p class="note">${icon('info')}<span>لم يُخصم أي مبلغ من حسابك.</span></p>` : ''}${card ? cardBtns(card, !h.sent) : ''}
     <div class="rc-links">${reportLink(ref)}</div>
     <div class="rc-actions"><button class="rc-act" type="button" data-done="تم فتح قائمة المشاركة.">${icon('share')}<span>مشاركة</span></button><button class="rc-act" type="button" data-done="تم تنزيل الإيصال بصيغة PDF.">${icon('pdf')}<span>PDF</span></button></div>`);
 });
@@ -1310,7 +1315,7 @@ function failSheet(title, text, rows = []) {
 }
 // no connection: the review bar can switch the network off to show this state
 const net = { off: false };
-function noInternet() { sheet(`<div class="sheet-ic err">${icon('wifi-off')}</div><h2 id="sheetTitle">لا يوجد اتصال بالإنترنت</h2><p>لم يُخصم أي مبلغ. تأكد من الاتصال، ثم حاول مرة أخرى.</p><button class="btn primary" type="button" id="netRetry">إعادة المحاولة</button><button class="btn ghost" type="button" data-sheet="close">إغلاق</button>`); }
+function noInternet(money = true) { sheet(`<div class="sheet-ic err">${icon('wifi-off')}</div><h2 id="sheetTitle">لا يوجد اتصال بالإنترنت</h2><p>${money ? 'لم يُخصم أي مبلغ. ' : ''}تأكد من الاتصال، ثم حاول مرة أخرى.</p><button class="btn primary" type="button" id="netRetry">إعادة المحاولة</button><button class="btn ghost" type="button" data-sheet="close">إغلاق</button>`); }
 $('#sheetWrap').addEventListener('click', e => { if (!e.target.closest('#netRetry')) return; if (net.off) toast('ما زال الاتصال غير متوفر.'); else { closeSheet(); toast('تم الاتصال.'); } });
 $('#netToggle').addEventListener('click', () => setNet(!net.off));
 // hide or show the sender's name on the receipt before sharing or saving
@@ -1711,7 +1716,7 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
         if (old.has(key)) use(old.get(key)); else draw(e).then(img => { if (old.size > 12) old.clear(); old.set(key, img); use(img); sync(); }, () => {}); }
       if (!s.img) continue;
       if (!ids.has(e)) ids.set(e, els.push(e) - 1);
-      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
+      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), kyc: e.dataset.kyc || '', at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
       if (!s.on) s.on = now; else if (now - s.on > 280) e.classList.add('ng'); // Apple's is whole before ours goes
     }
     const msg = JSON.stringify(items); if (msg !== sent) { sent = msg; native.postMessage(items); }

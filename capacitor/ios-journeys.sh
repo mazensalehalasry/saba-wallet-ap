@@ -125,7 +125,7 @@ final class Journeys: XCTestCase {
         for (dotY, from) in [(CGFloat(487), 0), (CGFloat(527), 420)] {
             var moved: [String] = [], stuck: [Int] = []
             for y in stride(from: 780, through: 360, by: -60) {
-                let top = { Int(page()["top"] ?? "") ?? -999 }
+                let top = { Int(self.page()["top"] ?? "") ?? -999 }
                 spot(7, dotY).tap(); rest(0.5); _ = until(6) { abs(top() - from) < 4 } // the page tells its place a little late on a slow Mac: 24-12 it was read before it had moved
                 let a = top()
                 pull(250, CGFloat(y), CGFloat(y) - 180, .default); rest(1.1); _ = until(4) { top() - a >= 90 }

@@ -77,7 +77,7 @@ function record(s, status) {
   if (!s.amt) return; const into = s.form === 'dmoney-in';
   if (!s.row) {
     const local = s.form === 'wallet' && s.to.replace(/\D/g, '');
-    s.row = [local ? `تحويل إلى ${s.name}` : s.brand || s.title || s.service, nowTime(), `${into ? '+' : '−'}${s.amount}`, into ? 'pos' : 'neg', ROW_IC[s.form] || 'transfer', ...(local ? [local] : [])]; s.row.ref = s.ref; s.row.hold = into ? null : [s.cur, s.amt];
+    s.row = [local ? `تحويل إلى ${s.name}` : s.brand || s.title || s.service, nowTime(), `${into ? '+' : '−'}${s.amount}`, into ? 'pos' : 'neg', ROW_IC[s.form] || 'transfer', ...(local ? [local] : [])]; s.row.ref = s.ref; s.row.product = s.product; s.row.hold = into ? null : [s.cur, s.amt];
     HIST.unshift(s.row); NOTIF.forEach(n => { if (n[5] != null) n[5]++; });
   }
   if (status === 'ok' && s.row.status !== 'ok') { addBal(s.cur, into ? s.amt : -s.amt); if (s.get) { const [v, c] = s.get.split(' '); addBal(c, parseAmt(v)); } }
@@ -296,12 +296,22 @@ var kyc = {
   login(n) { const k = store5.get('sw-kyc', {}); if (k.n && n && k.n !== n) { localStorage.removeItem('sw-kyc'); this.draw(); } }, // another wallet
   draw() {
     const s = this.at(), [t, ic, h, p, bar] = KYC[s], ok = s === 'ok';
-    $('#homeOk').toggleAttribute('hidden', !ok); $('#homeKyc').hidden = ok; $('#homeKyc').innerHTML = ok ? '' : icon(ic) + t; $('#homeMe').setAttribute('aria-label', ok ? 'حسابي، موثّق' : s === 'redo' ? 'حسابي، أكمل التوثيق' : 'حسابي، غير موثّق بعد');
+    $('#homeMe').dataset.kyc = s; $('#homeOk use').setAttribute('href', `assets/icons.svg#${ic}`); $('#homeMe').setAttribute('aria-label', ok ? 'حسابي، موثّق' : s === 'redo' ? 'حسابي، أكمل التوثيق' : 'حسابي، غير موثّق بعد');
     $('#kycChip').className = 'kyc-chip ' + s; $('#kycChip').innerHTML = `${icon(ic)}<span>${t}</span>`; $('#demoKyc').value = s;
     $('#kycCard').hidden = ok; $('#kycCard').innerHTML = ok ? '' : `<h3>${h}</h3><p>${p}</p><ol>${['بياناتك', 'صور الهوية', 'مراجعة البنك'].map((x, i) => `<li class="${bar.split(' ')[i]}"><span>${x}</span></li>`).join('')}</ol>${s === 'redo' ? act('kycRedo', 'إعادة تصوير الهوية', 'primary', 'camera') : ''}`;
     onSheet('kycRedo', () => { reg.redo = true; idPics.clear(); go('register'); }); }
 };
-$('#demoKyc').addEventListener('change', e => { const v = e.target.value; kyc.set(v); notify('sec', v === 'ok' ? ['check-circle', 'تم توثيق حسابك', 'شكراً لك. راجعنا هويتك واكتمل التوثيق.'] : v === 'redo' ? ['warning', 'نحتاج صوراً أوضح لهويتك', 'افتح حسابي وأعد تصويرها.'] : ['clock', 'نراجع بياناتك', 'سنبلغك عند انتهاء المراجعة.']); });
+// a long name: the first one and the first letter of the next (user 24-12). «عبد الله» is one first name
+const shortName = n => { const w = n.trim().split(/\s+/), k = /^(عبد|أبو|ابو|أم|ام|بن)$/.test(w[0]) && w[2] ? 2 : 1; return w[k] ? `${w.slice(0, k).join(' ')} ${[...w[k]][0].toUpperCase()}.` : n; };
+var fitName = (n = tr(SENDER)) => {
+  const b = $('#homeName'), pill = $('#homeMe'), r = document.createRange(), long = () => { b.style.textOverflow = 'clip'; r.selectNodeContents(b); const cut = r.getBoundingClientRect().width > b.getBoundingClientRect().width + .05; b.style.textOverflow = ''; return cut; }; // the three dots would hide the real width
+  b.style.fontSize = ''; pill.classList.remove('tight'); b.textContent = n;
+  if (long()) b.textContent = shortName(n);
+  if (long()) pill.classList.add('tight'); // the arrow gives its room
+  for (let f = 15.5; f > 13 && long(); f -= .5) b.style.fontSize = f + 'px';
+};
+new ResizeObserver(() => fitName()).observe($('.home-head')); addEventListener('resize', () => fitName()); new MutationObserver(() => fitName()).observe(device, { attributes: true, attributeFilter: ['lang'] }); // also when home opens
+$('#demoKyc').addEventListener('change', e => { const v = e.target.value; kyc.set(v); if (![screens.home, screens.profile].includes(current)) go('home'); /* where it shows */ notify('sec', v === 'ok' ? ['check-circle', 'تم توثيق حسابك', 'شكراً لك. راجعنا هويتك واكتمل التوثيق.'] : v === 'redo' ? ['warning', 'نحتاج صوراً أوضح لهويتك', 'افتح حسابي وأعد تصويرها.'] : ['clock', 'نراجع بياناتك', 'سنبلغك عند انتهاء المراجعة.']); });
 kyc.draw();
 
 /* ---------- opening an account: what was typed is kept, then read once more before sending ---------- */
@@ -309,9 +319,9 @@ const REG = ['rName', 'rDob', 'rNat', 'rType', 'rIssue', 'rExp', 'rAddr', 'rRef'
 const keepReg = () => current !== screens.register || reg.redo || store5.set('sw-reg', { n: digits(), step: reg.step, sex: $('.reg .seg [aria-checked="true"]')?.dataset.v || '', v: REG.map(i => $('#' + i).value) });
 screens.register.addEventListener('input', keepReg); screens.register.addEventListener('click', () => setTimeout(keepReg));
 function resumeReg() {
-  const r = store5.get('sw-reg', null); if (r && r.n !== digits()) { // another number, another person: nothing of the first one shows
+  const r = store5.get('sw-reg', null); if (!r || r.n !== digits()) { // no draft, or another number, another person: nothing of the first one shows
     localStorage.removeItem('sw-reg'); [...REG, 'rId'].forEach(i => { $('#' + i).value = ''; }); $$('.reg .seg [role=radio]').forEach(b => b.setAttribute('aria-checked', 'false')); $('#rTerms').checked = false; idPics.clear(); return reg.show(1); }
-  if (!r || !r.v.some(Boolean)) return reg.show(1);
+  if (!r.v.some(Boolean)) return reg.show(1);
   REG.forEach((id, i) => { $('#' + id).value = r.v[i]; }); $$('.reg .seg [role=radio]').forEach(b => b.setAttribute('aria-checked', b.dataset.v === r.sex));
   reg.show(Math.min(r.step, !$('#rId').value ? 2 : idPics.ready() ? 4 : 3)); toast('أكملنا من حيث توقفت.');
 }

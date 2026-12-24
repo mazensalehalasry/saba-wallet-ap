@@ -24,7 +24,7 @@
   <label>Next payment <select id="demoPay"><option value="ok">Succeeds</option><option value="failed">Fails</option><option value="pending">No answer</option><option value="service">Service down</option><option value="limit">Over the limit</option></select></label>
   <label>Face ID / finger <select id="demoBio"><option value="ok">Works</option><option value="fail">Not recognised</option><option value="none">None on the phone</option><option value="new">New one added</option></select></label>
   <label>Server <select id="demoSrv"><option value="ok">Normal</option><option value="slow">Slow</option><option value="none">No answer</option></select></label>
-  <label>ID check <select id="demoKyc"><option value="ok">Verified</option><option value="review">Under review</option><option value="redo">New photos needed</option></select></label>
+  <label>حالة التوثيق <select id="demoKyc"><option value="review">Not verified yet · غير موثّق</option><option value="redo">New photos needed · صور ناقصة</option><option value="ok">Verified · موثّق</option></select></label>
   <button id="osToggle" type="button">📱 Android</button>
   <button id="reopen" type="button" title="Close and open the app again, same customer">↻ Reopen app</button>
   <button id="restart" type="button" title="Forget everything and start as a new customer">✕ New customer</button>
@@ -229,7 +229,7 @@
     <div class="home-top">
       <div class="home-head">
         <button class="profile-pill" type="button" data-go="profile" id="homeMe" aria-label="حسابي">
-          <span class="avatar sm user" aria-hidden="true">م</span><span class="pp-n"><span><b>مازن صالح</b><svg class="i pp-ok" id="homeOk" hidden><use href="assets/icons.svg#check-circle"/></svg></span><small id="homeKyc" hidden></small></span><svg class="i chev"><use href="assets/icons.svg#chevron-left"/></svg>
+          <span class="avatar sm user" aria-hidden="true">م</span><span class="pp-n"><span><b id="homeName" data-raw>مازن صالح</b><svg class="i pp-ok" id="homeOk"><use href="assets/icons.svg#check-circle"/></svg></span></span><svg class="i chev"><use href="assets/icons.svg#chevron-left"/></svg>
         </button>
         <div class="head-end">
           <button class="icon-btn" type="button" aria-label="الإشعارات" data-go="notif"><svg class="i"><use href="assets/icons.svg#bell"/></svg><i class="badge"></i></button>

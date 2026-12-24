@@ -1977,13 +1977,10 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 
 /* ===== is the account verified? (user 24-12) ===== */
 .pp-n { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.2; white-space: nowrap; }
-.pp-n > span { display: flex; align-items: center; gap: 5px; }
-.pp-n .pp-ok { width: 17px; height: 17px; --icon-accent: var(--gold-300); } .pp-n .pp-ok[hidden], .pp-n small[hidden] { display: none; }
-.profile-pill:has(.pp-ok:not([hidden])) { gap: 6px; font-size: 16px; } /* the sign takes its room from the largest text, not from the buttons */
-.home-head .profile-pill, .pp-n, .pp-n > span { min-width: 0; } .pp-n b { overflow: hidden; text-overflow: ellipsis; } .home-head .head-end, .profile-pill > :not(.pp-n), .pp-n svg { flex: none; } /* a long name is cut, the buttons stay */
-.pp-n small { display: flex; align-items: center; gap: 4px; font-size: calc(12px * min(var(--fs, 1), 1.15)); font-weight: 400; }
-.pp-n small svg.i { width: 13px; height: 13px; --icon-accent: var(--gold-300); }
-.hd-light .pp-n svg.i { --icon-accent: var(--gold); }
+.pp-n > span { max-width: 100%; display: flex; align-items: center; gap: 5px; }
+.device .pp-n .pp-ok { width: 17px; height: 17px; color: inherit; --icon-accent: currentColor; } /* one colour, the name's (user 24-12) */
+.home-head .profile-pill { gap: 6px; font-size: 16px; } /* the sign takes its room from the largest text, not from the buttons */
+.home-head .profile-pill, .pp-n, .pp-n > span { min-width: 0; } .pp-n b { overflow: hidden; text-overflow: ellipsis; padding-block: .4em; margin-block: -.4em; } .home-head .head-end, .profile-pill > :not(.pp-n), .pp-n svg { flex: none; } /* a long name is cut, the buttons stay */
 .kyc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; background: rgba(192,152,51,.16); color: var(--text); font-size: calc(14px * var(--fs, 1)); }
 .kyc-chip svg.i { width: 18px; height: 18px; color: var(--icon, var(--teal)); --icon-accent: var(--gold); }
 .kyc-chip.redo { background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--warn); } .kyc-chip.redo svg.i { color: var(--warn); --icon-accent: var(--warn); }
@@ -1996,3 +1993,23 @@ html.app .device { height: calc(100dvh - max(var(--nav-h, 0px), var(--kb, 0px)))
 .kyc li.bad { color: var(--warn); } .kyc li.bad::before { background: var(--warn); }
 .kyc .btn { margin-top: 16px; }
 .reg.redo :is(.steps, .step-of) { visibility: hidden; }
+
+/* nothing needed is cut on a short phone or with big text (tester, 24-12) */
+.fs-big .st-b { padding-inline: 0; } .st-b span { -webkit-line-clamp: 3; } .fs-big .st-b span { font-size: calc(13px * min(var(--fs, 1), 1.15)); }
+.device:not(.kb) .lg:is(.su, :has(.invalid)) .lg-act { position: sticky; bottom: 0; z-index: 2; }
+@media (max-height: 700px) {
+  .device [data-screen="otp"] .a-body:has(#otpErr:not([hidden])) { padding-top: 0; } .device [data-screen="otp"] .a-body:has(#otpErr:not([hidden])) .a-p { display: none; } .device [data-screen="otp"] .a-body:has(#otpErr:not([hidden])) #otpTimer { margin-top: 0; }
+  [data-screen="pin"] .a-body:has(#pinErr:not([hidden])) #pinSub { display: none; }
+  .device.fs-big .lg .a-h, .fs-big .lg .a-h { font-size: 25px; }
+  .fs-big .lg:has(.invalid) #signinSub, .fs-big .lg-soon small, .fs-big .lg-soon span > :not(b) { display: none; }
+  .fs-big .sheet .br-logo { display: none; } .fs-big .sheet:has(.br-logo) .note { font-size: 14px; line-height: 1.45; padding: 10px 14px; margin-top: 10px; } .fs-big .sheet:has(.br-logo) .big-amt { margin-top: 8px; padding: 8px 16px; } .fs-big .sheet > .btn.primary { position: sticky; bottom: 0; z-index: 2; flex: none; }
+}
+
+/* the name's glass takes the colour of the account's state (user 24-12): gold while the bank checks, orange when it needs new photos, and its own look again once verified */
+#device#device .home-top .profile-pill[data-kyc="review"] { --kt: var(--gold); --kc: #00282F; } #device#device .home-top .profile-pill[data-kyc="redo"] { --kt: #BF5600; --kc: #fff; }
+#device#device .home-top .profile-pill:is([data-kyc="review"], [data-kyc="redo"]) { -apple-visual-effect: none; background: var(--kt) !important; color: var(--kc); }
+#device#device[data-os="ios"] .home-top .profile-pill:is([data-kyc="review"], [data-kyc="redo"]) { background: color-mix(in srgb, var(--kt) 93%, transparent) !important; box-shadow: inset 1.2px 1.2px 0 rgba(255,255,255,.5), inset -1px -1px 0 rgba(255,255,255,.18), inset 0 0 10px rgba(255,255,255,.16), 0 6px 16px -8px rgba(0,40,48,.4) !important; }
+#device#device .home-top .profile-pill:is([data-kyc="review"], [data-kyc="redo"]) svg.i { color: var(--kc); --icon-accent: var(--kc); }
+#device[data-os="android"] .home-top .profile-pill:is([data-kyc="review"], [data-kyc="redo"]):active { filter: brightness(.92); }
+.kyc-chip.ok { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); } .kyc-chip.ok svg.i { color: var(--success); --icon-accent: var(--success); }
+.home-head .profile-pill.tight { padding-inline-end: 12px; } .profile-pill.tight .chev { display: none; }
