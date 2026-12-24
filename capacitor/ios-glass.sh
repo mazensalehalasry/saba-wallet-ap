@@ -250,14 +250,15 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
             let pictures = art[id] == img ? nil : img.map { Data(base64Encoded: $0).flatMap { UIImage(data: $0, scale: 3) }?.withRenderingMode(.alwaysOriginal) }
             art[id] = img
             if let button = v as? UIButton {
-                let gold = s["gold"] as? Bool == true
-                if pictures != nil || (button.tag == 1) != gold {
-                    var c: UIButton.Configuration = gold ? .prominentGlass() : .glass()
-                    if gold { c.baseBackgroundColor = UIColor(red: 192 / 255, green: 152 / 255, blue: 51 / 255, alpha: 0.6) }
+                let tone = s["gold"] as? Bool == true ? 1 : s["teal"] as? Bool == true ? 2 : 0
+                if pictures != nil || button.tag != tone {
+                    var c: UIButton.Configuration = tone > 0 ? .prominentGlass() : .glass()
+                    if tone == 1 { c.baseBackgroundColor = UIColor(red: 192 / 255, green: 152 / 255, blue: 51 / 255, alpha: 0.6) }
+                    if tone == 2 { c.baseBackgroundColor = UIColor(red: 0, green: 104 / 255, blue: 120 / 255, alpha: 1) }
                     c.contentInsets = .zero
                     if r >= b[3] / 2 - 2 { c.cornerStyle = .capsule } else { c.cornerStyle = .fixed; c.background.cornerRadius = r }
                     c.image = pictures?.first ?? button.configuration?.image
-                    button.configuration = c; button.tag = gold ? 1 : 0
+                    button.configuration = c; button.tag = tone
                 }
             } else if let sw = v as? Switch {
                 let rtl = s["rtl"] as? Bool == true

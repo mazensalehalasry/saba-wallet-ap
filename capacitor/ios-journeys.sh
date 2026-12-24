@@ -20,9 +20,9 @@ addEventListener('load', () => {
   let touch = '-', kbs = '-', wrong = '-'; addEventListener('pointerdown', e => { touch = [Math.round(e.clientX), Math.round(e.clientY), e.target.id || String(e.target.className?.baseVal ?? e.target.className).split(' ')[0] || e.target.localName].join(); }, true); addEventListener('error', e => { wrong = String(e.message).replace(/\s+/g, '_').slice(0, 90); });
   const was = window.kbInset; window.kbInset = v => { kbs = v; was(v); };
   const dot = (y, f) => { const b = document.body.appendChild(document.createElement('i')); b.style.cssText = `position:fixed;left:0;top:${y}px;width:14px;height:14px;z-index:99`; b.addEventListener('click', f); };
-  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; });
+  dot(400, () => openForm(findPath(['transfer', 'wallet']))); dot(440, () => go('places')); dot(480, () => { shift = toggles = 0; $('#homeScroll').scrollTop = 0; }); dot(520, () => { $('#homeScroll').scrollTop = 420; });
   const at = e => { if (!e || !e.getClientRects().length) return '0,0,0,0'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }, q = s => current.querySelector(s);
-  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
+  setInterval(() => { fetch('http://127.0.0.1:8899/', { method: 'POST', mode: 'no-cors', body: ['JJ', Object.keys(screens).find(k => screens[k] === current), 'shift=' + Math.round(shift), 'toggles=' + toggles, 'type=' + pl.type, 'busy=' + (loader.on ? 1 : 0), 'theme=' + device.dataset.theme, 'pin=' + at($('#loginPin')), 'enter=' + at(q('[type=submit]')), 'amt=' + at(q('#fAmt')), 'text=' + at(q('#svcFields textarea, #svcFields input:not([inputmode])')), 'next=' + at(q('#formNext')), 'title=' + at(q('.back')), 'seg=' + at(q('.pl-seg')), 'kb=' + kbs, 'touch=' + touch, 'focus=' + (document.activeElement?.id || '-'), 'high=' + innerHeight, 'top=' + Math.round($('#homeScroll').scrollTop), 'sheet=' + !$('#sheetWrap').hidden, 'wrong=' + wrong].join(' ') }).catch(() => {}); }, 200);
 });
 </script>
 HTML
@@ -107,6 +107,21 @@ final class Journeys: XCTestCase {
         spot(7, 487).tap() // count from here
         pull(200, 700, 250, .fast); rest(0.6); pull(200, 250, 760, .fast); rest(0.3); pull(200, 300, 760, .fast); rest(2)
         check(changes(head, for: 3) == 0, "nothing flickers after a quick scroll", "toggles=\(page()["toggles"] ?? "-")")
+
+        // the finger may start anywhere above the tab bar (Mazen, 24-12: the lower third did not scroll on the phone)
+        for (dotY, from) in [(CGFloat(487), 0), (CGFloat(527), 420)] {
+            var moved: [String] = [], stuck: [Int] = []
+            for y in stride(from: 780, through: 360, by: -60) {
+                spot(7, dotY).tap(); rest(0.5)
+                let a = Int(page()["top"] ?? "") ?? -1
+                pull(250, CGFloat(y), CGFloat(y) - 180, .default); rest(1.1)
+                let d = (Int(page()["top"] ?? "") ?? -1) - a
+                moved.append("\(y):\(d)"); if d < 90 { stuck.append(y) }
+                if page()["at"] != "home" { moved.append("left home to \(page()["at"] ?? "-")"); break }
+            }
+            check(stuck.isEmpty, "home scrolls from every height, from \(from)", moved.joined(separator: " "))
+        }
+        spot(7, 487).tap(); rest(0.6)
 
         mark("3-refresh")
         pull(200, 330, 560, .slow, hold: 0.6); rest(5)

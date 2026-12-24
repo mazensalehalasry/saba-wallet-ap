@@ -101,7 +101,7 @@ case "$TABS" in "TABSHAPE ok"*) ;; *) echo "::error title=native tabs::not on th
 grep -q 'NATIVETAP places' app.txt || { echo "::error title=native tap::did not open the page"; BAD=1; }
 VIEWS=$(grep -m1 GLASSVIEWS app.txt | tr -d '\r'); echo "::notice title=native glass::$(echo "$VIEWS" | head -c 3800)"; echo "::notice title=native glass taps::$(grep -m1 GLASSTAP app.txt | tr -d '\r')"
 RIDE=$(grep -m1 GLASSRIDE app.txt | tr -d '\r'); echo "::notice title=quick actions::$RIDE"
-case "$RIDE" in "GLASSRIDE ok n=3"*) ;; *) echo "::error title=quick actions::not moving with the page"; BAD=1 ;; esac
+case "$RIDE" in "GLASSRIDE ok n=3"*) ;; *) echo "::error title=quick actions::not moving with the page: $(echo "$RIDE" | head -c 600)"; BAD=1 ;; esac
 case "$VIEWS" in *"switch=true"*) ;; *) echo "::error title=native glass::no native switch on the map"; BAD=1 ;; esac
 grep -q 'GLASSTAP switch=atm back=home' app.txt || { echo "::error title=native glass taps::the page did not follow"; BAD=1; }
 case "$SHAPE" in *" cut=0 "*) echo "::notice title=glass shape OK::$(echo "$SHAPE" | head -c 1800)" ;; *) echo "::error title=glass shape::${SHAPE:-no report}"; BAD=1 ;; esac

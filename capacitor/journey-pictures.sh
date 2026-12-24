@@ -2,7 +2,7 @@
 # CI only (Linux): turns the journeys' video into one sheet of pictures per journey, and prints part $1 of them as notices, so the build can be looked at without signing in.
 # Reading them back: join the notices "sheet 0000", "sheet 0001"… in order, base64 -d, tar x.
 set -e
-F=$(find . -name journeys.mov | head -1); R=$(dirname "$F")/result.txt
+F=$(for f in $(find . -name journeys.mov); do echo "$(grep -cE '^(ok|DONE)' "$(dirname "$f")/result.txt") $f"; done | sort -rn | head -1 | cut -d" " -f2-); R=$(dirname "$F")/result.txt
 if [ ! -f sheets.b64 ]; then
   command -v ffmpeg > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; }
   mkdir -p sheets; cp "$R" sheets/
