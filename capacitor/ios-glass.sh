@@ -168,8 +168,8 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
             white.mask = hole
             for v in [thumb, white] { v.isUserInteractionEnabled = false }
             contentView.addSubview(thumb); contentView.addSubview(white)
-            contentView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
-            contentView.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragged)))
+            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped))) // on the glass itself, like Drop: on its content the tap never came (iPhone checks of 24-12)
+            addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragged)))
         }
         required init?(coder: NSCoder) { fatalError("built in code only") }
         var count: Int { max(1, dark.count) }

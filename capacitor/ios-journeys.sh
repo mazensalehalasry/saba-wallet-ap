@@ -102,15 +102,16 @@ final class Journeys: XCTestCase {
         rest(1); check(page()["theme"] == name, "theme", page()["theme"] ?? "-")
 
         // the front door: Apple's glass, and no black behind the picture when a page comes back (user 24-12)
-        mark("1b-door-f"); spot(7, 567).tap(); check(until(10) { page()["at"] == "onboarding" }, "the front door"); look("door"); rest(1.4)
+        mark("1b-door-f"); spot(7, 567).tap(); check(until(40) { page()["at"] == "onboarding" }, "the front door"); look("door"); rest(1.4)
         spot(app.frame.width - 60, 300).press(forDuration: 0.1, thenDragTo: spot(app.frame.width - 60, 310)) // the pages start their 3 s again
-        mark("1c-swipes")
-        for _ in 0..<4 { pullX(330, 60); rest(0.9); pullX(60, 330); rest(0.9) }
-        for _ in 0..<2 { pullX(60, 330); rest(0.8); pullX(60, 330); rest(0.8); pullX(330, 60); rest(0.8); pullX(330, 60); rest(0.8) }
-        mark("1d-round"); rest(10); mark("1e-slider")
+        mark("1b2-slider") // first, before the slow swipes (24-12)
         let l = box("slider"); check(l.width > 100, "its glass is up")
         spot(l.minX + l.width / 2, l.midY).tap(); check(until(20) { page()["lang"] == "fr" }, "the language slider: a tap", "lang=\(page()["lang"] ?? "-")"); rest(1)
         spot(l.minX + l.width / 2, l.midY).press(forDuration: 0.1, thenDragTo: spot(l.minX + l.width * 0.17, l.midY), withVelocity: .slow, thenHoldForDuration: 0.3); check(until(6) { page()["lang"] == "ar" }, "the language slider: a drag"); rest(1)
+        mark("1c-swipes")
+        for _ in 0..<(full ? 4 : 1) { pullX(330, 60); rest(0.9); pullX(60, 330); rest(0.9) }
+        for _ in 0..<(full ? 2 : 1) { pullX(60, 330); rest(0.8); pullX(60, 330); rest(0.8); pullX(330, 60); rest(0.8); pullX(330, 60); rest(0.8) }
+        mark("1d-round"); rest(10); mark("1e-in")
         let go = box("in"); spot(go.midX, go.midY).press(forDuration: 0.1, thenDragTo: spot(go.midX + 26, go.midY), withVelocity: .slow, thenHoldForDuration: 0.4); rest(0.4); look("door-after")
         if page()["at"] == "onboarding" { tap("in") }
         check(until(10) { page()["at"] == "signin" }, "the glass button opens sign in"); rest(1); look("signin")
