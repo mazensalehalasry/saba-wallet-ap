@@ -342,7 +342,7 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
                 let both = UIVisualEffectView(effect: glass)
                 both.frame = bounds
                 both.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                addSubview(both)
+                insertSubview(both, at: 0) // under the others: it is as large as the screen, and on top it took every touch of the language switch (24-12)
                 pair = both
             }
             home = pair!.contentView

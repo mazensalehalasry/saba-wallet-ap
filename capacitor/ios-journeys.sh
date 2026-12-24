@@ -107,7 +107,7 @@ final class Journeys: XCTestCase {
         mark("1b2-slider") // first, before the slow swipes (24-12)
         let l = box("slider"); check(l.width > 100, "its glass is up")
         spot(l.minX + l.width / 2, l.midY).tap(); check(until(20) { page()["lang"] == "fr" }, "the language slider: a tap", "lang=\(page()["lang"] ?? "-")"); rest(1)
-        spot(l.minX + l.width / 2, l.midY).press(forDuration: 0.1, thenDragTo: spot(l.minX + l.width * 0.17, l.midY), withVelocity: .slow, thenHoldForDuration: 0.3); check(until(6) { page()["lang"] == "ar" }, "the language slider: a drag"); rest(1)
+        let was0 = page()["lang"]; spot(l.minX + l.width / 2, l.midY).press(forDuration: 0.1, thenDragTo: spot(l.minX + l.width * 0.17, l.midY), withVelocity: .slow, thenHoldForDuration: 0.3); check(was0 == "fr" && until(6) { page()["lang"] == "ar" }, "the language slider: a drag") /* it passed on a dead switch: it was in Arabic already */; rest(1)
         mark("1c-swipes")
         for _ in 0..<(full ? 4 : 1) { pullX(330, 60); rest(0.9); pullX(60, 330); rest(0.9) }
         for _ in 0..<(full ? 2 : 1) { pullX(60, 330); rest(0.8); pullX(60, 330); rest(0.8); pullX(330, 60); rest(0.8); pullX(330, 60); rest(0.8) }
@@ -142,7 +142,7 @@ final class Journeys: XCTestCase {
                 let a = top()
                 pull(250, CGFloat(y), CGFloat(y) - 180, .default); rest(1.1); _ = until(4) { top() - a >= 90 }
                 let d = top() - a
-                moved.append("\(y):\(d)"); if d < 90 { stuck.append(y) }
+                moved.append("\(y):\(d)"); if d < 90 { stuck.append(y); moved.append("(touch \(page()["touch"] ?? "-"))") }
                 if page()["at"] != "home" { moved.append("left home to \(page()["at"] ?? "-")"); break }
             }
             check(stuck.isEmpty, "home scrolls from every height, from \(from)", moved.joined(separator: " "))
