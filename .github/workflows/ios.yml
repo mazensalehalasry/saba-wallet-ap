@@ -29,8 +29,8 @@ jobs:
         with: { name: 'saba-wallet-ios-${{ matrix.mac }}', path: capacitor/saba-wallet-unsigned.ipa }
       - run: mkdir -p journeys && cp icon-looks/*.png journeys/ 2> /dev/null || true
       - name: Five journeys with real touches, on video
-        timeout-minutes: 25
-        env: { JOURNEYS: "${{ github.event_name == 'push' && 'short' || 'full' }}" }
+        timeout-minutes: 45
+        env: { JOURNEYS: "${{ github.event_name == 'push' && 'short' || 'full' }}", FIRST: "${{ matrix.mac == 'macos-15' && 'dark' || 'light' }}" }
         run: sh ios-journeys.sh
       - uses: actions/upload-artifact@v4
         if: always()

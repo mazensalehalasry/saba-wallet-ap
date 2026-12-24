@@ -57,7 +57,7 @@ final class Journeys: XCTestCase {
         shots += 1
         let p = page(), name = String(format: "%02d", shots)
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/shots/\(name).png"))
-        say("\(ok ? "ok" : "FAIL") \(theme) \(what) \(more)" + (ok ? "" : " [\(name) at=\(p["at"] ?? "-") kb=\(p["kb"] ?? "-") touch=\(p["touch"] ?? "-") focus=\(p["focus"] ?? "-") sheet=\(p["sheet"] ?? "-") wrong=\(p["wrong"] ?? "-")]"))
+        say("\(ok ? "ok" : "FAIL") \(Int(Date().timeIntervalSince(zero)))s \(theme) \(what) \(more)" + (ok ? "" : " [\(name) at=\(p["at"] ?? "-") kb=\(p["kb"] ?? "-") touch=\(p["touch"] ?? "-") focus=\(p["focus"] ?? "-") sheet=\(p["sheet"] ?? "-") wrong=\(p["wrong"] ?? "-")]"))
         if !ok { bad.append(what) }
     }
     func look(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/shots/look-\(theme)-\(n).png")) }
@@ -200,6 +200,7 @@ final class Journeys: XCTestCase {
 SWIFT
 
 [ "$JOURNEYS" != short ] || sed -i '' 's/let full = true/let full = false/' ios/App/Journeys/Journeys.swift
+[ "$FIRST" != dark ] || { sed -i '' 's/run("light"); run("dark")/run("dark"); run("light")/' ios/App/Journeys/Journeys.swift; sed -i '' "s/getItem('jn') || 0/getItem('jn') || 1/" "$PAGE"; }
 cat > journeys.rb <<'RUBY'
 require 'xcodeproj'
 p = Xcodeproj::Project.open('ios/App/App.xcodeproj')
@@ -230,7 +231,8 @@ xcrun simctl io "$DEV" recordVideo --codec h264 --force journeys/journeys.mov > 
 REC=$!
 i=0; until grep -q 'Recording started' rec.txt || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
 echo "START $(date +%s)" > journeys/result.txt
-xcodebuild test-without-building $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild > jt.txt 2>&1; CODE=$?
+( sleep 1500; pkill -INT xcodebuild; sleep 30; pkill -KILL xcodebuild ) & DOG=$! # stopped from here, the film and the results are kept (24-12: the step's own limit threw them away)
+xcodebuild test-without-building $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild > jt.txt 2>&1; CODE=$?; kill $DOG 2> /dev/null
 kill -INT $REC; wait $REC; kill $TELL; cp /tmp/shots/*.png journeys/ 2> /dev/null
 cat /tmp/journeys.txt >> journeys/result.txt
 cp page.keep "$PAGE"; cp plist.keep "$PLIST"; rm -rf ios/App/App.xcodeproj ios/App/Journeys; mv project.keep ios/App/App.xcodeproj
