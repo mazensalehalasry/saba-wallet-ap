@@ -224,11 +224,11 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
 
     func userContentController(_ talk: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let list = message.body as? [[String: Any]] else { return }
-        var kept: Set<Int> = [], born: [(Drop, CGRect)] = []
+        var kept: Set<Int> = [], fresh: Set<Int> = [], born: [(Drop, CGRect)] = []
         for s in list {
             guard let id = s["id"] as? Int, let b = s["box"] as? [Double], b.count == 4, let r = s["r"] as? Double, let img = s["img"] as? [String], let at = s["at"] as? Int else { continue }
             kept.insert(id)
-            let new = live[id] == nil, v = live[id] ?? make(id, s), frame = CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), look: UIUserInterfaceStyle = s["dark"] as? Bool == true ? .dark : .light
+            let new = live[id] == nil; if new { fresh.insert(id) }; let v = live[id] ?? make(id, s), frame = CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), look: UIUserInterfaceStyle = s["dark"] as? Bool == true ? .dark : .light
             if v.overrideUserInterfaceStyle != look { v.overrideUserInterfaceStyle = look }
             if let p = s["page"] as? [Double], p.count == 3 {
                 place[id] = frame
@@ -272,7 +272,8 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
                 if let pictures { bar.at = at; bar.show(pictures, rtl: s["rtl"] as? Bool == true) } else if bar.at != at { bar.go(at) }
             }
         }
-        for id in live.keys where !kept.contains(id) { drop(id) }
+        let leaves = !kept.isEmpty && kept.isDisjoint(with: live.keys.filter { !fresh.contains($0) }) // another page: none of the old controls stays. Nothing sent at all is a sheet or the lock: those cover everything at once
+        for id in live.keys where !kept.contains(id) { drop(id, softly: leaves) }
         if born.count == 2, !UIAccessibility.isReduceMotionEnabled { // the two come out of one drop
             let whole = born[0].1.union(born[1].1)
             for (d, f) in born {
@@ -282,10 +283,14 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
             UIView.animate(withDuration: 0.6, delay: 0.18, usingSpringWithDamping: 0.78, initialSpringVelocity: 0, options: [.allowUserInteraction]) { for (d, f) in born { d.frame = f; d.name.alpha = 1; d.layoutIfNeeded() } }
         }
     }
-    func drop(_ id: Int) { // at once: the page's own control is back under it already, or its page is leaving
-        live[id]?.removeFromSuperview()
+    func drop(_ id: Int, softly: Bool = false) { // at once: the page's own control is back under it already. Softly: it goes with its page, or the buttons are missing for 0.1 s while the page is still seen (24-12)
+        let v = live[id]
         live[id] = nil; art[id] = nil; place[id] = nil; rides[id] = nil; watch[id] = nil
-        if pair?.contentView.subviews.isEmpty == true { pair?.removeFromSuperview(); pair = nil }
+        let gone = { [weak self] in
+            v?.removeFromSuperview()
+            if self?.pair?.contentView.subviews.isEmpty == true { self?.pair?.removeFromSuperview(); self?.pair = nil }
+        }
+        if softly, v?.isHidden == false { UIView.animate(withDuration: 0.16, animations: { v?.alpha = 0 }) { _ in gone() } } else { gone() }
     }
 
     // The page scrolls in WebKit's own scroll view: the control moves in the same frame. Near the header the page's own takes its place, for it can go under the header

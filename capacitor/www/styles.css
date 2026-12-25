@@ -1831,8 +1831,7 @@ html.app.dev-on .statusbar > * { visibility: visible; }
 #device.nt[data-theme="dark"] .lang-seg button[aria-selected="true"] { color: #fff; } #device.nt[data-theme="dark"] .lang-seg > i { background: rgba(255,255,255,.22); }
 #device.nt .home-top :is(.profile-pill, .icon-btn, svg.i) { transition: none; }
 #device .ng { opacity: 0 !important; transition: none !important; -apple-visual-effect: none !important; } /* Apple's own control stands here (app.js, SabaGlass) */
-#device.nt .tabbar { touch-action: auto; } /* Apple's bar takes its own touches; the hidden one under it must not hold the page still */
-#device.nt .tabbar.tb-plan { visibility: hidden; -apple-visual-effect: none !important; } /* WebKit keeps drawing the glass of a hidden element */
+#device.nt .tabbar.tb-plan { visibility: hidden; z-index: -1; touch-action: auto; /* under the pages: only a plan, it must not hold a finger that scrolls */ -apple-visual-effect: none !important; } /* WebKit keeps drawing the glass of a hidden element */
 
 /* ---------- Version 5 (user 23-12) ---------- */
 /* a sheet leaves with the motion it came with */
