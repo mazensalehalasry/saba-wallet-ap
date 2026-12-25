@@ -125,7 +125,7 @@ final class Journeys: XCTestCase {
         check(until(30) { page()["at"] == "home" }, "home opens")
         if until(4, { page()["sheet"] == "true" }) { rest(0.6); spot(7, 607).tap() } // the safety notice after signing in: it stood over the page in the first runs, and nothing under it was tested
         check(until(6) { page()["sheet"] == "false" }, "nothing stands over home"); rest(1.6); look("home")
-        for i in 1...4 { spot(7, 647).tap(); rest(1.4); mark("2c-back\(i)\(i < 3 ? "-f" : "")"); spot(7, 647).tap(); check(until(6) { page()["at"] == "home" }, "back home \(i)"); rest(2.2) }
+        for i in 1...4 { spot(7, 647).tap(); _ = until(10) { page()["at"] == "notif" } /* the dot goes there and back: one slow answer turned every later one round (25-12) */; rest(1.4); mark("2c-back\(i)\(i < 3 ? "-f" : "")"); spot(7, 647).tap(); check(until(6) { page()["at"] == "home" }, "back home \(i)"); rest(2.2) }
         mark("2d-home")
         if full {
         let head = CGRect(x: 0, y: 48, width: app.frame.width, height: 64)
@@ -244,14 +244,14 @@ REC=$!
 i=0; until grep -q 'Recording started' rec.txt || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
 echo "START $(date +%s)" > journeys/result.txt
 ID=com.sabaafrican.prototype.wallet
-threads() { sudo rm -f /tmp/one.sample; sudo -n sample "$1" 2 -file /tmp/one.sample > /tmp/one.txt 2>&1; [ -s /tmp/one.sample ] || echo "pid=$1 $(tail -1 /tmp/one.txt | head -c 200)"; sudo -n chmod 644 /tmp/one.sample 2> /dev/null; grep -A 60 'com.apple.main-thread' /tmp/one.sample 2> /dev/null | grep -oE '[A-Za-z_:-]+[^ ]*.*\(in [A-Za-z]+\)' | cut -c 1-90 | tail -14 | tr '\n' '<' | head -c 900; }
+threads() { sudo rm -f /tmp/one.sample; sudo -n sample "$1" 2 -file /tmp/one.sample > /tmp/one.txt 2>&1; [ -s /tmp/one.sample ] || echo "pid=$1 $(tail -1 /tmp/one.txt | head -c 200)"; sudo -n chmod 644 /tmp/one.sample 2> /dev/null; awk '/com.apple.main-thread/{on=1;next} on && /Thread_[0-9]/{exit} on' /tmp/one.sample 2> /dev/null | grep -oE '[0-9]+ [^ ].*\(in [^)]+\)' | cut -c 1-110 | tail -${2:-14} | tr '\n' '<' | head -c ${3:-900}; }
 why() { # what the app, the page's own process and the system say while nothing opens
-  echo "load $(uptime | sed 's/.*averages*: //') | app: $(threads "$(pgrep -f 'App.app/App' | tail -1)")"
-  for w in $(pgrep -f com.apple.WebKit.WebContent); do echo "| page process $w $(ps -o etime=,time=,stat= -p "$w"): $(threads "$w")"; done | head -c 1900
-  echo "| log: $(xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "App" OR process CONTAINS "com.apple.WebKit"' 2> /dev/null | grep -iE ' (E|F) |error|fail|terminat|crash|suspend|unresponsive' | grep -vE '8899|nw_utilities' | tail -14 | cut -c 25-210 | tr '\n' '<' | head -c 1500)"
+  echo "load $(uptime | sed 's/.*averages*: //') | app: $(threads "$(pgrep -f 'App.app/App' | tail -1)" 22 1900)"
+  for w in $(pgrep -f com.apple.WebKit.WebContent); do echo "| page process $w $(ps -o etime=,time=,stat= -p "$w"): $(threads "$w")"; done | head -c 1100
+  echo "| log: $(xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "App" OR process CONTAINS "com.apple.WebKit"' 2> /dev/null | grep -iE ' (E|F) |error|fail|terminat|crash|suspend|unresponsive' | grep -vE '8899|nw_utilities' | tail -14 | cut -c 25-210 | tr '\n' '<' | head -c 500)"
 }
 ( N=0; while sleep 5; do # 25-12: three times the second opening stayed on the first colour, and only during the test
-  if [ ! -s /tmp/page.txt ] && [ "$(grep -c MARK /tmp/journeys.txt 2> /dev/null)" -gt 1 ]; then N=$((N + 1)); else N=0; fi
+  if [ ! -s /tmp/page.txt ] && [ "$(grep -c MARK /tmp/journeys.txt 2> /dev/null)" -gt 1 ] && ! grep -q '^DONE' /tmp/journeys.txt; then N=$((N + 1)); else N=0; fi
   [ $N -lt 9 ] || { why | tr '\n' ' ' > /tmp/why.txt; break; }
 done ) & EYE=$!
 ( sleep 1500; pkill -INT xcodebuild; sleep 30; pkill -KILL xcodebuild ) & DOG=$! # stopped from here, the film and the results are kept (24-12: the step's own limit threw them away)
