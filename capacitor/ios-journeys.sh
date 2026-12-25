@@ -244,11 +244,11 @@ REC=$!
 i=0; until grep -q 'Recording started' rec.txt || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
 echo "START $(date +%s)" > journeys/result.txt
 ID=com.sabaafrican.prototype.wallet
-threads() { sample "$1" 2 -file /tmp/one.sample > /dev/null 2>&1; grep -A 60 'com.apple.main-thread' /tmp/one.sample 2> /dev/null | grep -oE '[A-Za-z_:-]+[^ ]*.*\(in [A-Za-z]+\)' | cut -c 1-90 | tail -14 | tr '\n' '<' | head -c 900; }
+threads() { sudo rm -f /tmp/one.sample; sudo -n sample "$1" 2 -file /tmp/one.sample > /tmp/one.txt 2>&1; [ -s /tmp/one.sample ] || echo "pid=$1 $(tail -1 /tmp/one.txt | head -c 200)"; sudo -n chmod 644 /tmp/one.sample 2> /dev/null; grep -A 60 'com.apple.main-thread' /tmp/one.sample 2> /dev/null | grep -oE '[A-Za-z_:-]+[^ ]*.*\(in [A-Za-z]+\)' | cut -c 1-90 | tail -14 | tr '\n' '<' | head -c 900; }
 why() { # what the app, the page's own process and the system say while nothing opens
   echo "load $(uptime | sed 's/.*averages*: //') | app: $(threads "$(pgrep -f 'App.app/App' | tail -1)")"
   for w in $(pgrep -f com.apple.WebKit.WebContent); do echo "| page process $w $(ps -o etime=,time=,stat= -p "$w"): $(threads "$w")"; done | head -c 1900
-  echo "| log: $(xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "App" OR process CONTAINS "com.apple.WebKit"' 2> /dev/null | grep -iE ' (E|F) |error|fail|terminat|crash|suspend|unresponsive' | grep -v '8899' | tail -14 | cut -c 25-210 | tr '\n' '<' | head -c 1500)"
+  echo "| log: $(xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "App" OR process CONTAINS "com.apple.WebKit"' 2> /dev/null | grep -iE ' (E|F) |error|fail|terminat|crash|suspend|unresponsive' | grep -vE '8899|nw_utilities' | tail -14 | cut -c 25-210 | tr '\n' '<' | head -c 1500)"
 }
 ( N=0; while sleep 5; do # 25-12: three times the second opening stayed on the first colour, and only during the test
   if [ ! -s /tmp/page.txt ] && [ "$(grep -c MARK /tmp/journeys.txt 2> /dev/null)" -gt 1 ]; then N=$((N + 1)); else N=0; fi

@@ -230,7 +230,8 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
             kept.insert(id)
             let new = live[id] == nil; if new { fresh.insert(id) }; let v = live[id] ?? make(id, s), frame = CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), look: UIUserInterfaceStyle = s["dark"] as? Bool == true ? .dark : .light
             if v.overrideUserInterfaceStyle != look { v.overrideUserInterfaceStyle = look }
-            if new, s["soft"] as? Bool == true { v.alpha = 0; UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { v.alpha = 1 } } // together with its page: whole at once, it stood as grey boxes over the page that was leaving (25-12)
+            let soft = new && s["soft"] as? Bool == true // together with its page: whole at once, it stood as grey boxes over the page that was leaving (25-12)
+            if soft { v.alpha = 0 }
             if let p = s["page"] as? [Double], p.count == 3 {
                 place[id] = frame
                 if rides[id]?.window == nil {
@@ -271,6 +272,10 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
                 if let pictures { d.name.image = pictures.first ?? nil }
             } else if let bar = v as? Segments {
                 if let pictures { bar.at = at; bar.show(pictures, rtl: s["rtl"] as? Bool == true) } else if bar.at != at { bar.go(at) }
+            }
+            if soft { // its colour is on before it is seen: the name's gold came 0.1 s after the glass (25-12)
+                UIView.performWithoutAnimation { v.layoutIfNeeded() }
+                UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { v.alpha = 1 }
             }
         }
         let leaves = !kept.isEmpty && kept.isDisjoint(with: live.keys.filter { !fresh.contains($0) }) // another page: none of the old controls stays. Nothing sent at all is a sheet or the lock: those cover everything at once
