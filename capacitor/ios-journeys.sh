@@ -98,7 +98,9 @@ final class Journeys: XCTestCase {
         theme = name
         mark("1-open-f"); let t = Date()
         app.launch()
-        check(until(90) { page()["at"] == "signin" }, "the app opens", String(format: "%.1f s", Date().timeIntervalSince(t)))
+        let up = until(90) { page()["at"] == "signin" }
+        check(up, "the app opens", String(format: "%.1f s", Date().timeIntervalSince(t)))
+        if !up { let u = Date(); app.terminate(); app.launch(); say("note \(theme) opened once more: \(until(90) { page()["at"] == "signin" }) \(Int(Date().timeIntervalSince(u))) s") } // still a fault, but the rest of this half is checked (25-12)
         rest(1); check(page()["theme"] == name, "theme", page()["theme"] ?? "-")
 
         // the front door: Apple's glass, and no black behind the picture when a page comes back (user 24-12)
@@ -236,25 +238,34 @@ SPACE=$( [ -d ios/App/App.xcworkspace ] && echo "-workspace ios/App/App.xcworksp
 xcodebuild build-for-testing $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild -quiet > jb.txt 2>&1 || { echo "::error title=journeys build::$(grep -iE 'error' jb.txt | head -c 3000 | tr '\n' ' ')"; exit 1; }
 xcrun simctl boot "$DEV" 2> /dev/null; xcrun simctl bootstatus "$DEV" -b > /dev/null
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false # the keys on the screen, as on a phone
-rm -f /tmp/journeys.txt
+rm -f /tmp/journeys.txt /tmp/why.txt
 xcrun simctl io "$DEV" recordVideo --codec h264 --force journeys/journeys.mov > rec.txt 2>&1 &
 REC=$!
 i=0; until grep -q 'Recording started' rec.txt || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
 echo "START $(date +%s)" > journeys/result.txt
+ID=com.sabaafrican.prototype.wallet
+threads() { sample "$1" 2 -file /tmp/one.sample > /dev/null 2>&1; grep -A 60 'com.apple.main-thread' /tmp/one.sample 2> /dev/null | grep -oE '[A-Za-z_:-]+[^ ]*.*\(in [A-Za-z]+\)' | cut -c 1-90 | tail -14 | tr '\n' '<' | head -c 900; }
+why() { # what the app, the page's own process and the system say while nothing opens
+  echo "load $(uptime | sed 's/.*averages*: //') | app: $(threads "$(pgrep -f 'App.app/App' | tail -1)")"
+  for w in $(pgrep -f com.apple.WebKit.WebContent); do echo "| page process $w $(ps -o etime=,time=,stat= -p "$w"): $(threads "$w")"; done | head -c 1900
+  echo "| log: $(xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "App" OR process CONTAINS "com.apple.WebKit"' 2> /dev/null | grep -iE ' (E|F) |error|fail|terminat|crash|suspend|unresponsive' | grep -v '8899' | tail -14 | cut -c 25-210 | tr '\n' '<' | head -c 1500)"
+}
+( N=0; while sleep 5; do # 25-12: three times the second opening stayed on the first colour, and only during the test
+  if [ ! -s /tmp/page.txt ] && [ "$(grep -c MARK /tmp/journeys.txt 2> /dev/null)" -gt 1 ]; then N=$((N + 1)); else N=0; fi
+  [ $N -lt 9 ] || { why | tr '\n' ' ' > /tmp/why.txt; break; }
+done ) & EYE=$!
 ( sleep 1500; pkill -INT xcodebuild; sleep 30; pkill -KILL xcodebuild ) & DOG=$! # stopped from here, the film and the results are kept (24-12: the step's own limit threw them away)
-xcodebuild test-without-building $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild > jt.txt 2>&1; CODE=$?; kill $DOG 2> /dev/null
+xcodebuild test-without-building $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild > jt.txt 2>&1; CODE=$?; kill $DOG $EYE 2> /dev/null
+[ ! -s /tmp/why.txt ] || echo "::notice title=did not open::$(head -c 3900 /tmp/why.txt)"
 kill -INT $REC; wait $REC
 # opened again and again, with no film and no test beside it: on iOS 27 the second opening stayed on the first colour for over 100 s (25-12). What the app and WebKit say goes with it
-ID=com.sabaafrican.prototype.wallet; AGAIN=""; WHY=""
+AGAIN=""; WHY=""
 for n in 1 2 3 4 5 6; do
   xcrun simctl terminate "$DEV" $ID > /dev/null 2>&1; [ $((n % 2)) = 0 ] || sleep 4 # every second time at once, without a pause
   rm -f /tmp/page.txt; T0=$(date +%s); xcrun simctl launch "$DEV" $ID > /dev/null 2>&1
   while [ ! -s /tmp/page.txt ] && [ $(($(date +%s) - T0)) -lt 45 ]; do sleep 0.5; done
   S=$(($(date +%s) - T0)); AGAIN="$AGAIN $S"
-  if [ ! -s /tmp/page.txt ] && [ -z "$WHY" ]; then
-    P=$(pgrep -f 'App.app/App' | tail -1); sample "$P" 2 -file /tmp/app.sample > /dev/null 2>&1
-    WHY="load $(uptime | sed 's/.*averages*: //') | web processes $(pgrep -f com.apple.WebKit.WebContent | wc -l) | main thread: $(grep -A 40 'com.apple.main-thread' /tmp/app.sample 2> /dev/null | grep -oE '[A-Za-z_]+[^ ]* .*\(in [A-Za-z]+\)' | tail -12 | tr '\n' '<' | head -c 900) | log: $(xcrun simctl spawn "$DEV" log show --last 1m --style compact --predicate 'process == "App" OR process CONTAINS "WebContent"' 2> /dev/null | grep -iE ' (E|F) |error|fail|terminat|crash|suspend' | tail -14 | cut -c 25-230 | tr '\n' '<' | head -c 2300)"
-  fi
+  [ -s /tmp/page.txt ] || [ -n "$WHY" ] || WHY=$(why)
 done
 echo "::notice title=opened again::seconds$AGAIN | $WHY"
 kill $TELL; cp /tmp/shots/*.png journeys/ 2> /dev/null
