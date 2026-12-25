@@ -50,6 +50,7 @@ html:not(.keys) :focus-visible { outline: none !important; } /* the gold line on
 .screen.active { opacity: 1; pointer-events: auto; transform: none; }
 .screen.leaving { transform: translateX(-40px); }
 .screen:not(.active, .leaving, .sw-under, .home, [data-screen="history"], .profile) { visibility: hidden; } /* those three hold Apple's glass inside a scrolling view: WebKit drops that view on a hidden page, and the glass would come late on the way back. The other pages cost nothing: see-through only, all of them were kept ready and drawn, and read out loud, all the time (24-12) */
+.screen:not(.active, .leaving, .sw-under) * { -apple-visual-effect: none !important; } /* WebKit keeps the glass of a hidden page: the scan page's three buttons stood unseen over home, and a finger that began there did not scroll (25-12) */
 .screen:not(.active) :is(.scanline, .scan-line) { animation: none !important; } /* they moved on hidden pages and the whole app was laid out again on every frame */
 .spacer { flex: 1; }
 .center { text-align: center; }

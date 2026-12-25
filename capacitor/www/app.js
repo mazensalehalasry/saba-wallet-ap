@@ -1754,9 +1754,9 @@ new MutationObserver(() => { const k = Object.keys(TABS).find(n => screens[n] ==
       const key = look(e), dark = css.colorScheme === 'dark';
       if (key !== s.key) { s.key = key; const use = img => { if (s.key === key) { s.img = img; s.dark = dark; } }; // the glass turns dark or light together with its picture
         let now = true; picture(e, key, img => { use(img); if (!now) sync(); }); now = false; }
-      if (!s.img) continue;
+      if (!s.img) continue; if (!s.on) s.soft = coming;
       if (!ids.has(e)) ids.set(e, els.push(e) - 1);
-      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), pair: !!e.closest('.ob-go'), kyc: e.dataset.kyc || '', at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
+      items.push({ id: ids.get(e), box: s.box, page: sc ? [sc.clientWidth, sc.clientHeight, sc.scrollHeight] : [], hold: e.matches('#quick [data-path]'), r: Math.min(parseFloat(css.borderTopLeftRadius) || 0, r.height / 2), dark: s.dark, soft: s.soft /* it came with its page, so it appears with it */, rtl: css.direction === 'rtl', gold: e.matches('.scan-tools [aria-pressed="true"]'), img: s.img, teal: e.matches('.btn.primary'), pair: !!e.closest('.ob-go'), kyc: e.dataset.kyc || '', at: e.matches('.pl-seg, .lang-seg') ? $$('button', e).findIndex(b => b.getAttribute('aria-selected') === 'true') : -1 });
       if (!s.on) s.on = now; if (coming || now - s.on > 120) ng(e, true); // Apple's is whole before ours goes
     }
     const msg = JSON.stringify(items); if (msg === sent) return; sent = msg; clearTimeout(late);

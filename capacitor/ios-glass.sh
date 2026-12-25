@@ -230,6 +230,7 @@ final class SabaGlass: UIView, WKScriptMessageHandler, UIGestureRecognizerDelega
             kept.insert(id)
             let new = live[id] == nil; if new { fresh.insert(id) }; let v = live[id] ?? make(id, s), frame = CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), look: UIUserInterfaceStyle = s["dark"] as? Bool == true ? .dark : .light
             if v.overrideUserInterfaceStyle != look { v.overrideUserInterfaceStyle = look }
+            if new, s["soft"] as? Bool == true { v.alpha = 0; UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { v.alpha = 1 } } // together with its page: whole at once, it stood as grey boxes over the page that was leaving (25-12)
             if let p = s["page"] as? [Double], p.count == 3 {
                 place[id] = frame
                 if rides[id]?.window == nil {
