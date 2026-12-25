@@ -243,7 +243,21 @@ i=0; until grep -q 'Recording started' rec.txt || [ $i -ge 30 ]; do sleep 1; i=$
 echo "START $(date +%s)" > journeys/result.txt
 ( sleep 1500; pkill -INT xcodebuild; sleep 30; pkill -KILL xcodebuild ) & DOG=$! # stopped from here, the film and the results are kept (24-12: the step's own limit threw them away)
 xcodebuild test-without-building $SPACE -scheme Journeys -configuration Debug -destination "id=$DEV" -derivedDataPath jbuild > jt.txt 2>&1; CODE=$?; kill $DOG 2> /dev/null
-kill -INT $REC; wait $REC; kill $TELL; cp /tmp/shots/*.png journeys/ 2> /dev/null
+kill -INT $REC; wait $REC
+# opened again and again, with no film and no test beside it: on iOS 27 the second opening stayed on the first colour for over 100 s (25-12). What the app and WebKit say goes with it
+ID=com.sabaafrican.prototype.wallet; AGAIN=""; WHY=""
+for n in 1 2 3 4 5 6; do
+  xcrun simctl terminate "$DEV" $ID > /dev/null 2>&1; [ $((n % 2)) = 0 ] || sleep 4 # every second time at once, without a pause
+  rm -f /tmp/page.txt; T0=$(date +%s); xcrun simctl launch "$DEV" $ID > /dev/null 2>&1
+  while [ ! -s /tmp/page.txt ] && [ $(($(date +%s) - T0)) -lt 45 ]; do sleep 0.5; done
+  S=$(($(date +%s) - T0)); AGAIN="$AGAIN $S"
+  if [ ! -s /tmp/page.txt ] && [ -z "$WHY" ]; then
+    P=$(pgrep -f 'App.app/App' | tail -1); sample "$P" 2 -file /tmp/app.sample > /dev/null 2>&1
+    WHY="load $(uptime | sed 's/.*averages*: //') | web processes $(pgrep -f com.apple.WebKit.WebContent | wc -l) | main thread: $(grep -A 40 'com.apple.main-thread' /tmp/app.sample 2> /dev/null | grep -oE '[A-Za-z_]+[^ ]* .*\(in [A-Za-z]+\)' | tail -12 | tr '\n' '<' | head -c 900) | log: $(xcrun simctl spawn "$DEV" log show --last 1m --style compact --predicate 'process == "App" OR process CONTAINS "WebContent"' 2> /dev/null | grep -iE ' (E|F) |error|fail|terminat|crash|suspend' | tail -14 | cut -c 25-230 | tr '\n' '<' | head -c 2300)"
+  fi
+done
+echo "::notice title=opened again::seconds$AGAIN | $WHY"
+kill $TELL; cp /tmp/shots/*.png journeys/ 2> /dev/null
 cat /tmp/journeys.txt >> journeys/result.txt
 cp page.keep "$PAGE"; cp plist.keep "$PLIST"; rm -rf ios/App/App.xcodeproj ios/App/Journeys; mv project.keep ios/App/App.xcodeproj
 echo "::notice title=journeys::$(grep -E '^(ok|FAIL|DONE|note)' journeys/result.txt | tr '\n' ';' | head -c 3900)"
